@@ -62,4 +62,9 @@ docs_html = re.sub(r'<meta name="description"[^>]*>\n', '', docs_html, count=1)
 import subprocess
 subprocess.run(['node', str(root/'tools'/'site.js'), SITE_URL], check=True)
 (root/'docs'/'.nojekyll').write_text('')
+# the offline copy: a new version for every change to the app page, so phones pick up each release
+import hashlib, json
+ver = hashlib.sha1((root/'docs'/'index.html').read_bytes()).hexdigest()[:10]
+extra = sorted(set(re.findall(r'https://(?:cdnjs\.cloudflare\.com|fonts\.googleapis\.com)/[^"\' )]+', (root/'docs'/'index.html').read_text())))
+(root/'docs'/'sw.js').write_text((root/'tools'/'sw.js').read_text().replace('__VERSION__', ver).replace('__EXTRA__', json.dumps([u.replace('&amp;', '&') for u in extra])))
 print(len(html)//1024, 'KB')

@@ -696,6 +696,17 @@ body.nolevel main { padding-bottom: 48px; }
 /* test codes in the history table stay on one line */
 table.t td .mono, table.t td button.mono { white-space: nowrap; }
 
+/* the new-version note: small, in a corner, out of the way; hidden during practice rounds and tests */
+.upd { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); padding: 6px 6px 6px 14px; font-size: .9rem; color: var(--ink-2); }
+.upd .btn.link { padding: 4px 2px; }
+.upd .x { width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; border-radius: var(--r-sm); color: var(--ink-3); cursor: pointer; }
+.upd .x:hover { color: var(--ink); }
+.upd .x svg { width: 16px; height: 16px; }
+body.in-session .upd { display: none; }
+@media (max-width: 760px) { .upd { left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); } .upd span { flex: 1; } }
+/* the iPhone Home Screen tip: one quiet line under the day's summary */
+.iostip { color: var(--ink-3); margin-top: 6px; max-width: 62ch; line-height: 1.45; }
+.iostip .btn.link { color: var(--ink-2); }
 /* pacing chart on the test results */
 .pacewrap { overflow-x: auto; }
 svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }

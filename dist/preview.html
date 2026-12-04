@@ -710,6 +710,17 @@ body.nolevel main { padding-bottom: 48px; }
 /* test codes in the history table stay on one line */
 table.t td .mono, table.t td button.mono { white-space: nowrap; }
 
+/* the new-version note: small, in a corner, out of the way; hidden during practice rounds and tests */
+.upd { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r); padding: 6px 6px 6px 14px; font-size: .9rem; color: var(--ink-2); }
+.upd .btn.link { padding: 4px 2px; }
+.upd .x { width: 30px; height: 30px; display: grid; place-items: center; background: none; border: 0; border-radius: var(--r-sm); color: var(--ink-3); cursor: pointer; }
+.upd .x:hover { color: var(--ink); }
+.upd .x svg { width: 16px; height: 16px; }
+body.in-session .upd { display: none; }
+@media (max-width: 760px) { .upd { left: 12px; right: 12px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); } .upd span { flex: 1; } }
+/* the iPhone Home Screen tip: one quiet line under the day's summary */
+.iostip { color: var(--ink-3); margin-top: 6px; max-width: 62ch; line-height: 1.45; }
+.iostip .btn.link { color: var(--ink-2); }
 /* pacing chart on the test results */
 .pacewrap { overflow-x: auto; }
 svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }
@@ -5682,6 +5693,12 @@ NS.G({
   const esc = NS.esc;
   const LV = { ms: 'Middle school', hs: 'High school' };
   const SITE = !!window.EIT_SITE; // the GitHub Pages copy, which also has trick and practice-test pages
+  // Safari on iPhone and iPad can clear a site's saved data after about a week unused, unless the site is on the
+  // Home Screen. The tip shows only there, only in Safari's browser view, and only once a student has progress.
+  const isIOS = () => NS._forceIOS || /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => !NS._forceIOS && (navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  const IOS_TIP = 'On iPhone, add this site to your Home Screen so Safari keeps your progress: tap Share, then Add to Home Screen.';
+  const iosTipDue = () => { if (!SITE && !NS._forceIOS) return false; if (!isIOS() || isStandalone()) return false; try { return !localStorage.getItem('eighty-in-ten:iostip'); } catch (e) { return true; } };
   const COLR = { 1: '1–20', 2: '21–40', 3: '41–60', 4: '61–80' };
   const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
   if (touch) document.body.classList.add('touch');
@@ -5854,7 +5871,7 @@ NS.G({
     const facts = [today ? `${today} problem${today === 1 ? '' : 's'} today` : 'Nothing yet today', streak > 1 ? `${streak}-day streak` : '', best !== null ? `best full test ${best}` : ''].filter(Boolean).join(', ');
     const misses = L().misses.filter(m => NS.GBY[m.g]).length;
     main.innerHTML = `
-      <div class="hello"><h1>Today</h1><p class="muted">${facts}</p></div>
+      <div class="hello"><h1>Today</h1><p class="muted">${facts}</p>${iosTipDue() && (today || L().tests.length || Object.keys(L().tricks).length) ? `<p class="iostip small" id="iostip">${IOS_TIP} <button class="btn link small" data-act="iosTipOff">Got it</button></p>` : ''}</div>
       <div class="card next">
         <div class="l"><p class="eyebrow">${nextDone ? 'Keep working on' : 'Up next'} (problems ${COLR[NS.trickCol(next, l)]})</p><h2>${NS.rich(nt.title)}</h2><p class="muted">${NS.rich(nt.s)}</p>
           <div class="row" style="margin-top:6px"><button class="btn" data-go="t" data-arg="${next}">${nextDone ? 'Review the lesson' : 'Learn it'}</button><button class="btn ghost" data-act="drillTrick" data-id="${next}">Practice it</button></div></div>
@@ -6658,7 +6675,7 @@ NS.G({
       ${rows.length ? `<div class="sect"><div class="sect-h"><h2>Detail</h2><span class="faint small">Weakest first</span></div><div class="tablewrap"><table class="t"><thead><tr><th>Trick</th><th>Status</th><th style="text-align:right">Last 12</th><th style="text-align:right">Typical time</th><th style="text-align:right">Target</th></tr></thead><tbody>${rows.sort((a, b) => (a.st.acc ?? 0) - (b.st.acc ?? 0)).map(x => `<tr><td><button class="btn link" data-go="t" data-arg="${x.id}" style="padding:0">${NS.rich(trickName(x.id))}</button></td><td>${pillFor(x.st)}</td><td class="n">${x.st.acc !== null ? Math.round(x.st.acc * 100) + '%' : '—'}</td><td class="n">${x.st.med ? x.st.med.toFixed(1) + 's' : '—'}</td><td class="n">${x.st.target}s</td></tr>`).join('')}</tbody></table></div></div>` : ''}
       <div class="sect"><div class="sect-h"><h2>Facts</h2><button class="btn link" data-go="memorize">Memorize →</button></div><div class="mfacts">${NS.MEMO.map(s => `<button class="mf" data-go="memorize" data-arg="${s.id}"><b>${NS.rich(s.short || s.title, true)}</b><span class="mprog">${memoBar(NS.memoCount(l, s.id))}</span></button>`).join('')}</div></div>
       <div class="sect"><div class="sect-h"><h2>Use another device</h2></div><div>
-        <p class="muted" style="max-width:62ch">Progress is saved in this browser only. To move it, copy your progress code, send it to yourself (an email or a note works), then paste it on the other device. One code carries both levels.</p>
+        <p class="muted" style="max-width:62ch">Progress is saved in this browser only. To move it, copy your progress code, send it to yourself (an email or a note works), then paste it on the other device. One code carries both levels.${(SITE || NS._forceIOS) && isIOS() && !isStandalone() ? ` ${IOS_TIP}` : ''}</p>
         <div class="row" style="margin-top:14px"><button class="btn" data-act="exportCode">Copy my progress code</button><button class="btn ghost" data-act="importOpen">Paste a code</button></div>
         <div id="moveout"></div></div></div>
       <div class="sect"><div class="sect-h"><h2>Reset</h2></div><div id="resetbox"><button class="btn ghost" data-act="resetAsk">Erase ${LV[l].toLowerCase()} progress</button></div></div>
@@ -6764,6 +6781,9 @@ NS.G({
     printTest() { const l = lv(); const cols = state.testKind === 'full' ? [1, 2, 3, 4] : [state.testCol]; go('print', NS.testCode(l, cols, NS.testSeed(), state.testDiff || 'contest')); },
     printCode(d) { const code = d.code || (state.test && state.test.code) || (state.teamCode && state.teamCode.code); if (code) guard(() => go('print', code)); },
     printNew() { const sp = state.printSpec; if (sp) go('print', NS.testCode(sp.lv, sp.cols, NS.testSeed(), sp.diff)); },
+    swReload() { const sw = state.swWaiting; if (sw) sw.postMessage('skip'); else location.reload(); },
+    swLater() { const el = $('.upd'); if (el) el.remove(); },
+    iosTipOff() { try { localStorage.setItem('eighty-in-ten:iostip', '1'); } catch (e) { /* shows again next time */ } const el = $('#iostip'); if (el) el.remove(); },
     doPrint() { try { window.print(); } catch (e) { /* blocked: the note below the button covers it */ } },
     finishTest() { const T = state.test; if (!T) return; const blank = T.answers.filter(a => !a.trim()).length; confirmBar(`Grade now? ${fmtTime(Math.max(0, T.dur - (Date.now() - T.start) / 1000))} is left on the clock.`, 'Grade it', () => gradeTest(false)); void blank; },
     leaveTest() { guard(() => go('test')); },
@@ -6860,6 +6880,23 @@ NS.G({
   window.removeEventListener('hashchange', route);
   window.addEventListener('hashchange', () => { if (state.silent) { state.silent = false; renderSession(); setNav('practice'); state.view = 'practice'; return; } if (location.hash === '#test' && state.test && !state.test.done) { state.view = 'test'; renderTest(); setNav('test'); window.scrollTo(0, 0); return; } _route(); });
   NS._state = state;
+  // Offline copy (the GitHub Pages site only; claude.ai doesn't allow it). When a new release has downloaded in
+  // the background, a small note offers a reload. It waits until no practice round or test is running.
+  function showUpdate(sw) {
+    if ($('.upd')) return; const el = document.createElement('div'); el.className = 'upd'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span>A new version is ready.</span><button class="btn link small" data-act="swReload">Reload</button><button class="x" data-act="swLater" aria-label="Not now" title="Not now">${IC.x}</button>`;
+    state.swWaiting = sw; document.body.appendChild(el);
+  }
+  NS._showUpdate = () => showUpdate(null);
+  if (SITE && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const ready = sw => { if (sw && navigator.serviceWorker.controller) showUpdate(sw); };
+      ready(reg.waiting);
+      reg.addEventListener('updatefound', () => { const sw = reg.installing; if (sw) sw.addEventListener('statechange', () => { if (sw.state === 'installed') ready(sw); }); });
+    }).catch(() => { /* no offline copy; the site works as before */ });
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (state.swWaiting !== undefined && !reloading) { reloading = true; location.reload(); } });
+  }
   // links from the trick and test pages pick the level: ?level=ms or ?level=hs
   try { const q = new URLSearchParams(location.search).get('level'); if (q === 'ms' || q === 'hs') { if (S.data.level !== q) { S.data.level = q; S.save(); } history.replaceState(null, '', location.pathname + location.hash); } } catch (e) { /* the page still works without it */ }
   route();

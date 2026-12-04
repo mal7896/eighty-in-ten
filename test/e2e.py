@@ -2,7 +2,7 @@ import asyncio, json
 from playwright.async_api import async_playwright
 URL='file:///home/claude/ns/dist/preview.html'
 OUT='/tmp/claude-0/-home-claude/95553048-2e74-515a-bf44-6ee128d0757f/scratchpad/shots/'
-ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : (p.a.form==='dec'||p.a.form==='money') && !p.a.v.isInt() ? p.a.v.toDecStr() : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
+ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : p.a.form==='money' ? NS.money(p.a.v).replace('−','-') : p.a.form==='dec' && !p.a.v.isInt() ? p.a.v.toDecStr().replace(/^(-?)0\\./,'$1.') : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
 async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])

@@ -64,7 +64,7 @@ async def m():
         hist = await pg.evaluate("NS.store.data.levels.ms.tests.slice(-1)[0].code"); check(hist.endswith('-H'), 'history keeps the Hard code')
         await pg.evaluate("NS._state.test=null; location.hash='home'"); await pg.wait_for_timeout(100)
         await pg.evaluate("location.hash='test'"); await pg.wait_for_timeout(200)
-        check('Full · Hard' in await pg.inner_text('table.t'), 'history row names the level')
+        check('Full, Hard' in await pg.inner_text('table.t'), 'history row names the level')
         # an old-style code still works and is Contest
         await pg.fill('#tcode', 'MF-7K2M'); await pg.click('[data-act="codeStart"]'); await pg.wait_for_timeout(300)
         check(await pg.evaluate("NS._state.test.diff") == 'contest', 'old code reads as Contest')

@@ -93,7 +93,7 @@ T.forEach((x, i) => {
 <p class="muted">The app keeps giving you new problems like these, checks each answer, and shows the shortcut when you miss one.</p>
 <div class="row">${lvs.map(l => `<a class="btn${lvs.length > 1 && l === 'hs' ? ' ghost' : ''}" href="../../?level=${l}#t-${id}">Practice this trick${lvs.length > 1 ? ` (${LV[l].toLowerCase()})` : ''}</a>`).join('')}</div>
 ${sameUnit.length ? `<h2>More ${esc((unit ? unit.name : 'tricks').toLowerCase())}</h2><ul class="links">${sameUnit.map(y => `<li><a href="../${y.slug}/">${NS.rich(y.t.title, true)}</a></li>`).join('')}</ul>` : ''}
-<p class="small faint" style="margin-top:28px">${prev ? `← <a href="../${prev.slug}/">${NS.rich(prev.t.title, true)}</a>` : ''}${prev && next ? ' &nbsp;·&nbsp; ' : ''}${next ? `<a href="../${next.slug}/">${NS.rich(next.t.title, true)}</a> →` : ''}</p>
+<nav class="pn small" aria-label="Other tricks">${prev ? `<a href="../${prev.slug}/">← ${NS.rich(prev.t.title, true)}</a>` : '<span></span>'}${next ? `<a href="../${next.slug}/">${NS.rich(next.t.title, true)} →</a>` : ''}</nav>
 </div>`;
   const ld = [
     { '@context': 'https://schema.org', '@type': 'LearningResource', name: tTitle, description: tS, learningResourceType: 'Lesson', educationalLevel: lvs.map(l => LV[l]), teaches: `Number Sense: ${tTitle}`, isAccessibleForFree: true, inLanguage: 'en', url: `${BASE}tricks/${x.slug}/`, isPartOf: { '@type': 'WebSite', name: 'Eighty in Ten', url: BASE } },

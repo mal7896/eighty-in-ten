@@ -62,7 +62,7 @@
   }
   const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   const trickName = id => NS.TRICKS[id].title;
-  const pillFor = (st, quiet) => (quiet && st.key === 'new' ? '' : `<span class="pill ${st.key}">${st.label}${st.acc !== null && st.key !== 'new' ? ` · ${Math.round(st.acc * 100)}%` : ''}</span>`) + (st.hard ? '<span class="pill hardok" title="80% or better on Hard problems">Hard ✓</span>' : '');
+  const pillFor = (st, quiet) => (quiet && st.key === 'new' ? '' : `<span class="pill ${st.key}">${st.label}${st.acc !== null && st.key !== 'new' ? ` (${Math.round(st.acc * 100)}%)` : ''}</span>`) + (st.hard ? '<span class="pill hardok" title="80% or better on Hard problems">Hard ✓</span>' : '');
   /* ---------- difficulty ---------- */
   const DIFF_AUTO = { id: 'auto', name: 'Auto', blurb: 'Starts at Contest and adjusts as you go: four quick right answers in a row move you up a level, misses move you down.' };
   const diffOf = id => (id === 'auto' ? DIFF_AUTO : NS.DIFFS[NS.diffIdx(id)]);
@@ -160,7 +160,7 @@
         <button class="pick" data-act="setLevel" data-lv="hs"><span class="lvtag">Grades 9–12</span><h2>High school</h2><span class="muted">UIL and TMSCA high school, through calculus.</span><span class="sample">${R(hs.p.h, true)} <span class="sample-a">${R(NS.keyHtml(hs.a), true)}</span></span></button>
       </div>
       <p class="faint small" style="margin-top:16px">Switch levels at any time. Your progress is saved in this browser.</p>
-      ${SITE ? '<p class="small" style="margin-top:10px"><a href="tricks/">Browse every trick</a> · <a href="practice-tests/">Printable practice tests</a></p>' : ''}
+      ${SITE ? '<p class="row small" style="margin-top:10px;gap:20px"><a href="tricks/">Browse every trick</a><a href="practice-tests/">Printable practice tests</a></p>' : ''}
     </section>`;
   }
 
@@ -175,12 +175,12 @@
     const weak = NS.weakTricks(l); const fulls = L().tests.filter(t => t.kind === 'full');
     const best = fulls.length ? Math.max(...fulls.map(t => t.score)) : null;
     const nextDone = L().tricks[next] && L().tricks[next].lesson;
-    const facts = [today ? `${today} problem${today === 1 ? '' : 's'} today` : 'Nothing yet today', streak > 1 ? `${streak}-day streak` : '', best !== null ? `best full test ${best}` : ''].filter(Boolean).join(' · ');
+    const facts = [today ? `${today} problem${today === 1 ? '' : 's'} today` : 'Nothing yet today', streak > 1 ? `${streak}-day streak` : '', best !== null ? `best full test ${best}` : ''].filter(Boolean).join(', ');
     const misses = L().misses.filter(m => NS.GBY[m.g]).length;
     main.innerHTML = `
       <div class="hello"><h1>Today</h1><p class="muted">${facts}</p></div>
       <div class="card next">
-        <div class="l"><p class="eyebrow">${nextDone ? 'Keep working on' : 'Up next'} · problems ${COLR[NS.trickCol(next, l)]}</p><h2>${NS.rich(nt.title)}</h2><p class="muted">${NS.rich(nt.s)}</p>
+        <div class="l"><p class="eyebrow">${nextDone ? 'Keep working on' : 'Up next'} (problems ${COLR[NS.trickCol(next, l)]})</p><h2>${NS.rich(nt.title)}</h2><p class="muted">${NS.rich(nt.s)}</p>
           <div class="row" style="margin-top:6px"><button class="btn" data-go="t" data-arg="${next}">${nextDone ? 'Review the lesson' : 'Learn it'}</button><button class="btn ghost" data-act="drillTrick" data-id="${next}">Practice it</button></div></div>
         <div class="r"><p class="faint small">Looks like this</p><div class="ex${isLong(ex) ? ' long' : ''}">${R(ex.p.h, true)}</div></div>
       </div>
@@ -202,7 +202,7 @@
       ${footer()}`;
   }
   function statusBar(cnt, n) {
-    const segs = [['fast', 'var(--ok)', 'Fast'], ['solid', 'var(--blue)', 'Accurate'], ['learning', 'var(--warn)', 'Learning'], ['new', 'var(--line-2)', 'Not started']];
+    const segs = [['fast', 'var(--ok)', 'Fast'], ['solid', 'var(--ink-2)', 'Accurate'], ['learning', 'var(--warn)', 'Learning'], ['new', 'var(--line-2)', 'Not started']];
     return `<div class="bar">${segs.map(([k, c]) => cnt(k) ? `<span style="width:${cnt(k) / n * 100}%;background:${c}"></span>` : '').join('')}</div>
       <div class="legend">${segs.map(([k, c, l]) => `<span><i style="background:${c}"></i>${l}: <b class="num">${cnt(k)}</b></span>`).join('')}</div>
       <p class="faint small" style="margin-top:10px">Accurate means 85% or better on your last 12 tries at Contest level. Fast means accurate and quick enough for a real test.</p>`;
@@ -270,7 +270,7 @@
     }
     if (!T.p) { T.p = NS.problemForTrick(id, l, T.seed + T.i * 7919, T.lastG, T.i < 2 ? 'warmup' : 'contest'); T.lastG = T.p.gid; T.start = performance.now(); T.wrong = false; T.hint = false; }
     const p = T.p;
-    box.innerHTML = `<div class="row" style="justify-content:space-between"><p class="eyebrow">Try it · ${T.i + 1} of 5 · ${T.i < 2 ? 'Warm-up' : 'Contest'}</p><span class="tally"><span class="g">✓ ${T.right}</span></span></div>
+    box.innerHTML = `<div class="row" style="justify-content:space-between"><p class="eyebrow">Try it: ${T.i + 1} of 5, ${T.i < 2 ? 'warm-up' : 'contest level'}</p><span class="tally"><span class="g">✓ ${T.right}</span></span></div>
       <div class="prob ${isLong(p) ? 'long' : ''}" style="text-align:center;font-size:1.5rem;margin:18px 0 14px">${R(p.p.h, true)}</div>
       <div style="text-align:center;font-size:1.4rem">${blankHtml(p, 'id="tryin"')}</div>
       <div class="preview" id="trypv" style="text-align:center"></div>
@@ -408,7 +408,7 @@
       : `<button class="btn" data-act="sSubmit">Check <span class="kbd">Enter</span></button><button class="btn ghost" data-act="sGiveUp">Show the shortcut</button>`;
     const hcBest = (L().best || {}).hc || 0;
     main.innerHTML = `<div class="session">
-      <div class="sbar"><button class="x" data-act="quitSession" aria-label="End session">${IC.x}</button><span class="what">${NS.rich(s.label)}</span>${s.mode === 'arith' ? '' : diffChip(p.diff || 'contest', s.auto ? '<span class="dauto"> · auto</span>' : '')}
+      <div class="sbar"><button class="x" data-act="quitSession" aria-label="End session">${IC.x}</button><span class="what">${NS.rich(s.label)}</span>${s.mode === 'arith' ? '' : diffChip(p.diff || 'contest', s.auto ? '<span class="dauto"> (auto)</span>' : '')}
         ${tallyHtml(s)}${timed(s) ? `<span class="clock" id="clock">${fmtTime(s.dur)}</span>` : s.total ? `<span class="faint num small">${s.results.length + 1}/${s.total}</span>` : ''}</div>
       <div class="prog"><span id="progbar" style="width:${pct}%"></span></div>
       <div class="lstats" aria-label="Live stats"><span>Average <b id="lavg">${avgTime(s)}</b></span>${timed(s) ? `<span>Pace <b id="lpace">—</b></span>` : `<span>Time <b id="ltime">${fmtTime((performance.now() - s.startAt) / 1000)}</b></span>`}${s.beh === 'hardcore' && hcBest ? `<span>Best streak <b>${hcBest}</b></span>` : ''}</div>
@@ -430,7 +430,7 @@
     if (s.moved) { const fb = $('#sfb'); fb.className = 'feedback lvl fadeout'; fb.textContent = s.moved > 0 ? `Four quick right answers in a row. Moving up to ${NS.DIFFS[s.di].name}.` : `Two misses in the last three. Moving down to ${NS.DIFFS[s.di].name}.`; s.moved = 0; }
     else if (s.flash != null) {
       // the last answer was right: say so on the new problem, where it stays readable, then fade
-      const fb = $('#sfb'); fb.className = 'feedback ok fadeout'; fb.textContent = `✓ Right · ${(s.flash / 1000).toFixed(1)}s`;
+      const fb = $('#sfb'); fb.className = 'feedback ok fadeout'; fb.textContent = `✓ Right, ${(s.flash / 1000).toFixed(1)}s`;
       $('#stage').classList.add('pulse'); const g = $('.tally .g'); if (g) g.classList.add('bump'); s.flash = null;
     } else if (s.saved) { const fb = $('#sfb'); fb.className = 'feedback lvl fadeout'; fb.textContent = 'Answer saved.'; s.saved = false; }
     tickLive();
@@ -447,7 +447,7 @@
     upd(); state.sprintTimer = setInterval(upd, 250);
   }
   function showShortcut(p, container, given, note) {
-    container.innerHTML = `<div class="shortcut"><p class="eyebrow">The answer</p><div class="key">${R(NS.keyHtml(p.a), true)}${p.suffix ? ` <span class="suffix">${esc(p.suffix)}</span>` : ''}</div>${note ? `<p class="small" style="color:var(--bad);margin-bottom:8px">${esc(note)}</p>` : ''}<p class="eyebrow" style="margin-bottom:8px">How to get it fast</p><ol class="steps">${p.steps.map(x => `<li>${R(x, true)}</li>`).join('')}</ol></div>`;
+    container.innerHTML = `<div class="shortcut"><h3 class="sub">The answer</h3><div class="key">${R(NS.keyHtml(p.a), true)}${p.suffix ? ` <span class="suffix">${esc(p.suffix)}</span>` : ''}</div>${note ? `<p class="small" style="color:var(--bad);margin-bottom:8px">${esc(note)}</p>` : ''}<h3 class="sub" style="margin-bottom:8px">How to get it fast</h3><ol class="steps">${p.steps.map(x => `<li>${R(x, true)}</li>`).join('')}</ol></div>`;
   }
   // Auto difficulty: four quick right answers in a row move up a level; two misses in the last three move down
   function autoAdjust(s, ok, ms, p) {
@@ -494,7 +494,7 @@
   /* ---------- memorize ---------- */
   const memoSet = id => NS.MEMO.find(s => s.id === id);
   const memoTitle = id => memoSet(id).short || memoSet(id).title;
-  function memoBar(c) { return `<div class="mbar" aria-hidden="true"><span style="width:${c.total ? c.known / c.total * 100 : 0}%"></span></div><span class="faint small">${c.known} of ${c.total} known${c.missed ? ` · ${c.missed} to fix` : ''}</span>`; }
+  function memoBar(c) { return `<div class="mbar" aria-hidden="true"><span style="width:${c.total ? c.known / c.total * 100 : 0}%"></span></div><span class="faint small">${c.known} of ${c.total} known${c.missed ? `, ${c.missed} to fix` : ''}</span>`; }
   function viewMemorize(arg) {
     if (state.memo && !state.memo.done) return renderMemo();
     if (state.memo && state.memo.done) return renderMemoSummary();
@@ -572,7 +572,7 @@
     inp.addEventListener('input', () => { $('#mpv').innerHTML = previewOf(inp.value); if (m.state === 'ask' && NS.check(c.card.a, inp.value).ok) ACT.mSubmit(); });
     if (!touch) inp.focus({ preventScroll: true }); else activeInput = inp;
     if (m.flash != null) {
-      const fb = $('#mfb'); fb.className = 'feedback ok fadeout'; fb.textContent = `✓ Right · ${(m.flash / 1000).toFixed(1)}s`;
+      const fb = $('#mfb'); fb.className = 'feedback ok fadeout'; fb.textContent = `✓ Right, ${(m.flash / 1000).toFixed(1)}s`;
       $('#stage').classList.add('pulse'); $('.tally .g').classList.add('bump'); m.flash = null;
     }
   }
@@ -609,7 +609,7 @@
     if (state.test && !state.test.done) return renderTest();
     if (state.test && state.test.done) return renderResults();
     const l = lv(); const hist = L().tests.slice().reverse().slice(0, 8); if (!state.testDiff) state.testDiff = S.data.settings.tdiff || 'contest';
-    const codeDiff = c => { const sp = c && NS.readTestCode(c); return sp && sp.diff !== 'contest' ? ` · ${NS.DIFFS[NS.diffIdx(sp.diff)].name}` : ''; };
+    const codeDiff = c => { const sp = c && NS.readTestCode(c); return sp && sp.diff !== 'contest' ? `, ${NS.DIFFS[NS.diffIdx(sp.diff)].name}` : ''; };
     main.innerHTML = `<div class="setup"><header class="pagehead"><p class="eyebrow">${LV[l]}</p><h1>Practice tests</h1>
       <p class="lede">Same layout, timing and scoring as a contest test. Your graded sheet shows the shortcut for anything you miss.</p></header>
       <div class="cfg">
@@ -708,13 +708,13 @@
     const tdi = NS.diffIdx(T.diff); const reach = r.last / T.probs.length; const acc = r.correct / Math.max(1, r.correct + r.wrong + r.skipped);
     const nextUp = tdi < 3 && reach >= 0.75 && acc >= 0.9 ? `90% or more right through most of the test. Try your next one at ${NS.DIFFS[tdi + 1].name}.` : tdi > 1 && acc < 0.6 ? `Under 60% right. ${NS.DIFFS[1].name} level matches a real test; try your next one there.` : '';
     main.innerHTML = `<div class="stack">
-      <div class="card"><p class="eyebrow">${full ? 'Full test' : `Problems ${COLR[T.cols[0]]}`} · ${NS.DIFFS[NS.diffIdx(T.diff)].name} · ${T.timeUp ? 'time' : `finished at ${fmtTime(T.used)}`}</p>
-        <div class="res-top" style="margin-top:10px"><div><div class="big">${r.score}</div><p class="faint small">out of ${max}${pb ? ' · <b style="color:var(--ok)">personal best</b>' : ''}</p></div>
+      <div class="card"><p class="eyebrow">${full ? 'Full test' : `Problems ${COLR[T.cols[0]]}`}, ${NS.DIFFS[NS.diffIdx(T.diff)].name}, ${T.timeUp ? 'time' : `finished at ${fmtTime(T.used)}`}</p>
+        <div class="res-top" style="margin-top:10px"><div><div class="big">${r.score}</div><p class="faint small">out of ${max}${pb ? '. <b style="color:var(--ok)">Personal best.</b>' : ''}</p></div>
           <div class="stack" style="gap:10px"><div class="kv"><div><b>${r.correct}</b><span>right (+${5 * r.correct})</span></div><div><b>${r.wrong}</b><span>wrong (−${4 * r.wrong})</span></div><div><b>${r.skipped}</b><span>skipped (−${4 * r.skipped})</span></div><div><b>${r.last}</b><span>last problem tried</span></div></div>
           ${full ? `<div class="cols4">${byCol.map(b => `<div><span class="faint small">${COLR[b.c]}</span><br><b>${b.ok}</b><span class="faint small">/${b.tried || 0} tried</span></div>`).join('')}</div>` : ''}</div></div>
         ${nextUp ? `<p class="small" style="margin-top:14px"><b>${nextUp}</b></p>` : ''}
         ${r.skipped ? `<p class="small" style="margin-top:14px">Skips cost as much as wrong answers. ${r.skipped} skip${r.skipped > 1 ? 's' : ''} took ${4 * r.skipped} points. If you can’t solve one, a guess is better than a blank.</p>` : ''}
-        <p class="small muted" style="margin-top:14px">Test code <b class="mono" style="color:var(--ink)">${T.code}</b>. Share it and teammates get this same test. <button class="btn link small" data-act="copyCode">Copy</button> · <button class="btn link small" data-act="printCode">Print it</button></p>
+        <p class="small muted" style="margin-top:14px">Test code <b class="mono" style="color:var(--ink)">${T.code}</b>. Share it and teammates get this same test. <button class="btn link small" data-act="copyCode">Copy</button>&ensp;<button class="btn link small" data-act="printCode">Print it</button></p>
         <div class="row" style="margin-top:12px"><button class="btn hi" data-act="testAgain">New test</button><button class="btn ghost" data-act="testMenu">Test options</button>${missTricks.length ? `<button class="btn ghost" data-act="drillMissed">Drill what I missed</button>` : ''}</div></div>
       ${missTricks.length ? `<div class="card"><h3 style="margin-bottom:10px">Review these tricks</h3><div class="row">${missTricks.map(id => `<button class="btn small ghost" data-go="t" data-arg="${id}">${NS.rich(trickName(id))}</button>`).join('')}</div></div>` : ''}
       <div><h2 style="margin-bottom:10px">Your sheet</h2><p class="muted small" style="margin-bottom:12px">Tap any problem you missed to see the shortcut.</p>
@@ -880,9 +880,9 @@
       <div class="cfg">${DISPLAY.map(([k, label, opts, notes]) => `<div class="cfg-row"><span class="cfg-l" id="dl-${k}">${label}</span><div class="cfg-v"><div class="seg" role="group" aria-labelledby="dl-${k}">${opts.map(([v, n]) => `<button data-act="dset" data-k="${k}" data-v="${v}" aria-pressed="${dset(k) === v}">${n}</button>`).join('')}</div><p class="note-s">${notes[dset(k)]}</p></div></div>`).join('')}</div>
       <h2 class="label">Preview</h2>
       <div class="card dprev" aria-label="Preview">
-        <p class="eyebrow">Problems 1–20 · Contest</p>
+        <p class="eyebrow">Problems 1–20, contest level</p>
         <div class="prob" style="margin:10px 0 6px">${R(ex.p.h, true)}</div>
-        <div class="row" style="gap:12px;align-items:baseline"><span class="ans ok dprev-a" aria-hidden="true">${esc(NS.keyText(ex.a))}</span><span class="feedback ok" style="margin:0">Right · 3.1s</span></div>
+        <div class="row" style="gap:12px;align-items:baseline"><span class="ans ok dprev-a" aria-hidden="true">${esc(NS.keyText(ex.a))}</span><span class="feedback ok" style="margin:0">Right, 3.1s</span></div>
         <ol class="steps" style="margin-top:14px">${ex.steps.slice(-2).map(x => `<li>${R(x, true)}</li>`).join('')}</ol>
         <p class="faint small" style="margin-top:10px">Secondary text looks like this. <a href="#display" onclick="return false">Links look like this.</a></p>
         ${dset('pad') === 'always' || touch ? keypadHtml(ex).replace('class="keypad"', 'class="keypad" aria-hidden="true" inert') : ''}
@@ -954,13 +954,13 @@
       if (!inp.value.trim()) { inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); return; }
       const res = NS.check(T.p.a, inp.value); const ms = performance.now() - T.start;
       S.record(T.p, res.ok, ms); inp.disabled = true;
-      if (res.ok) { T.right++; inp.classList.add('ok'); $('#tryfb').className = 'feedback ok'; $('#tryfb').textContent = `Right · ${(ms / 1000).toFixed(1)}s`; setTimeout(() => { T.i++; T.p = null; if (T.i >= 5) T.done = true; renderTry(T.id); }, 650); }
+      if (res.ok) { T.right++; inp.classList.add('ok'); $('#tryfb').className = 'feedback ok'; $('#tryfb').textContent = `Right, ${(ms / 1000).toFixed(1)}s`; setTimeout(() => { T.i++; T.p = null; if (T.i >= 5) T.done = true; renderTry(T.id); }, 650); }
       else { T.wrong = true; const kp = $('#tryit .keypad'); if (kp) kp.remove(); inp.classList.add('bad', 'shake'); $('#tryfb').className = 'feedback bad'; $('#tryfb').textContent = 'Not quite.'; showShortcut(T.p, $('#tryhow'), inp.value, res.note); const b = $('[data-act="trySubmit"]'); b.innerHTML = 'Next <span class="kbd">Enter</span>'; $('[data-act="tryHint"]').remove(); b.focus(); }
     },
     tryHint() { const T = state.lessonTry; if (!T || T.wrong || T.hint) return; T.hint = true; S.record(T.p, false, performance.now() - T.start); const inp = $('#tryin'); inp.disabled = true; showShortcut(T.p, $('#tryhow')); $('#tryfb').textContent = ''; const kp = $('#tryit .keypad'); if (kp) kp.remove(); const b = $('[data-act="trySubmit"]'); b.innerHTML = 'Next <span class="kbd">Enter</span>'; $('[data-act="tryHint"]').remove(); b.focus(); },
     tryAgain() { state.lessonTry = null; renderTry(state.lessonId); },
     drillTrick(d) { guard(() => startSession({ mode: 'practice', tricks: [d.id], label: trickName(d.id) })); },
-    quickSprint() { const l = lv(); const ids = NS.tricksFor(l).filter(id => NS.trickCol(id, l) === 1); startSession({ mode: 'sprint', dur: 120, tricks: ids, label: 'Sprint · Problems 1–20' }); },
+    quickSprint() { const l = lv(); const ids = NS.tricksFor(l).filter(id => NS.trickCol(id, l) === 1); startSession({ mode: 'sprint', dur: 120, tricks: ids, label: 'Sprint: problems 1–20' }); },
     quickWeak() { const l = lv(); const weak = NS.weakTricks(l); const ms = L().misses.filter(m => NS.GBY[m.g]).slice(-10);
       if (weak.length) return startSession({ mode: 'practice', tricks: weak, label: 'Weak spots', queue: ms.filter(m => NS.GBY[m.g] && weak.includes(NS.GBY[m.g].trick)) });
       if (ms.length) return startSession({ mode: 'practice', tricks: [...new Set(ms.map(m => NS.GBY[m.g].trick))], label: 'Redo my misses', queue: ms.slice() });
@@ -972,7 +972,7 @@
       if (state.pickMode === 'arith') return startSession({ mode: 'arith', dur: state.sprintLen, tricks: [], arith: arithCfg(), label: 'Arithmetic warm-up' });
       const sets = practiceSets(lv()); const cur = sets.find(s => s.k === state.pickSet); if (!cur || !cur.tricks.length) return;
       const beh = state.pickMode === 'sprint' && state.pickBeh === 'noenter' ? 'normal' : state.pickBeh || 'normal';
-      startSession({ mode: state.pickMode, beh, len: state.pickLen || 20, dur: state.sprintLen, tricks: cur.tricks, label: (state.pickMode === 'sprint' ? 'Sprint · ' : '') + cur.name.replace(/\s*\(\d+\)$/, '').replace(/^Up next: /, ''), queue: cur.misses ? L().misses.slice(-20) : [] }); },
+      startSession({ mode: state.pickMode, beh, len: state.pickLen || 20, dur: state.sprintLen, tricks: cur.tricks, label: (state.pickMode === 'sprint' ? 'Sprint: ' : '') + cur.name.replace(/\s*\(\d+\)$/, '').replace(/^Up next: /, ''), queue: cur.misses ? L().misses.slice(-20) : [] }); },
     pbeh(d) { state.pickBeh = d.b; S.data.settings.pbeh = d.b; S.save(); state.keepScroll = true; viewPractice(); },
     prlen(d) { state.pickLen = +d.n; S.data.settings.plen = +d.n; S.save(); state.keepScroll = true; viewPractice(); },
     arop(d) { const a = arithCfg(); const has = a.ops.includes(d.op); if (has && a.ops.length === 1) { toast('Keep at least one kind of problem'); return; } a.ops = has ? a.ops.replace(d.op, '') : a.ops + d.op; S.data.settings.arith = NS.arithClean(a); S.save(); state.keepScroll = true; viewPractice(); },
@@ -990,7 +990,7 @@
       const fb = $('#sfb'); inp.disabled = true; const stk = $('#stk'); if (stk && p.trick && s.tricks.length > 1) stk.innerHTML = NS.rich(trickName(p.trick), true);
       if (res.ok && (timed(s) || s.beh === 'noenter')) { s.flash = ms; return nextProblem(); }
       if (res.ok) {
-        inp.classList.add('ok'); fb.className = 'feedback ok'; const tgt = NS.TARGET[p.col] + (p.est ? 6 : 0); fb.textContent = `Right · ${(ms / 1000).toFixed(1)}s${s.mode === 'practice' && ms / 1000 > tgt ? ` · test pace is about ${tgt}s` : ''}`; s.state = 'flash';
+        inp.classList.add('ok'); fb.className = 'feedback ok'; const tgt = NS.TARGET[p.col] + (p.est ? 6 : 0); fb.textContent = `Right, ${(ms / 1000).toFixed(1)}s${s.mode === 'practice' && ms / 1000 > tgt ? `. Test pace is about ${tgt}s.` : ''}`; s.state = 'flash';
         const g = $('.tally .g'); if (g) g.textContent = s.beh === 'hardcore' ? `Streak ${s.results.filter(x => x.ok).length}` : `✓ ${s.results.filter(x => x.ok).length}`;
         setTimeout(() => { if (state.session === s && !s.done) nextProblem(); }, ms / 1000 > NS.TARGET[p.col] + (p.est ? 6 : 0) ? 1100 : 480);
       } else {
@@ -1006,7 +1006,7 @@
     sNext() { nextProblem(); },
     quitSession() { const s = state.session; if (!s) return; if (s.results.length) finishSession(); else { endSession(true); viewPractice(); setNav('practice'); } },
     again() { const s = state.session; state.session = null; startSession({ mode: s.mode, beh: s.beh, len: s.len, dur: s.dur, arith: s.arith, tricks: s.tricks, label: s.label, diff: s.autoSel ? 'auto' : NS.DIFFS[s.di0].id }); },
-    redoMissed() { const s = state.session; const q = s.results.filter(x => !x.ok).map(x => ({ g: x.p.gid, s: x.p.seed, d: x.p.diff, at: x.p.at })); state.session = null; startSession({ mode: 'practice', beh: 'normal', len: q.length + Math.min(10, q.length), tricks: s.tricks, label: s.label.replace(/^Sprint · /, ''), queue: q, diff: s.autoSel ? 'auto' : NS.DIFFS[s.di0].id }); },
+    redoMissed() { const s = state.session; const q = s.results.filter(x => !x.ok).map(x => ({ g: x.p.gid, s: x.p.seed, d: x.p.diff, at: x.p.at })); state.session = null; startSession({ mode: 'practice', beh: 'normal', len: q.length + Math.min(10, q.length), tricks: s.tricks, label: s.label.replace(/^Sprint: /, ''), queue: q, diff: s.autoSel ? 'auto' : NS.DIFFS[s.di0].id }); },
     newSetup() { state.session = null; viewPractice(); },
     tkind(d) { state.testKind = d.k; state.teamCode = null; state.keepScroll = true; viewTests(); },
     tcol(d) { state.testCol = +d.c; state.teamCode = null; state.keepScroll = true; viewTests(); },

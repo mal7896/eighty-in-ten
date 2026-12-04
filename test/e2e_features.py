@@ -3,7 +3,7 @@
 # the estimation drill, sample problems in the trick picker, and the printable test with its key.
 import asyncio, sys
 from playwright.async_api import async_playwright
-ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : (p.a.form==='dec'||p.a.form==='money') && !p.a.v.isInt() ? p.a.v.toDecStr() : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
+ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : p.a.form==='money' ? NS.money(p.a.v).replace('−','-') : p.a.form==='dec' && !p.a.v.isInt() ? p.a.v.toDecStr().replace(/^(-?)0\\./,'$1.') : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
 fails = []
 def check(c, msg):
     if not c: fails.append(msg); print('FAIL', msg)

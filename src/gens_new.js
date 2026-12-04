@@ -201,4 +201,91 @@
       return { p: H.cat('(', H.sqrt(a), ' + ', H.sqrt(b), ') × ', H.n(k), ' ='), a: A.est(v), params: { kd, a, b, k }, steps: [`√${a} ≈ ${Math.sqrt(a).toFixed(1)} and √${b} ≈ ${Math.sqrt(b).toFixed(1)}; sum ≈ ${(Math.sqrt(a) + Math.sqrt(b)).toFixed(1)}.`, `× ${k} ≈ ${fm(Math.round(v.num()))}`] };
     },
   });
+
+  /* ===== gaps found by checking the real tests against these generators (coverage check, Dec 2026) ===== */
+  // integral sides of a triangle: the third side is strictly between the difference and the sum
+  G({
+    id: 'triIneq', trick: 'geoFacts', col: { ms: 3, hs: 3 }, w: 0.3,
+    gen(r, lv, x = 1) {
+      let a = r.int(2, 12 + 6 * x), b = r.int(2, 14 + 6 * x); if (a === b) b++; const lo = Math.abs(a - b) + 1, hi = a + b - 1;
+      const kd = r.pick(['least', 'greatest', 'count']);
+      const sides = `If ${a}, ${b}, and x are the integral sides of a triangle, then`;
+      if (kd === 'least') return { p: H.cat(`${sides} the least value of x is`), a: A.num(lo), params: { kd, a, b }, steps: [`The third side is more than the difference: x > ${Math.abs(a - b)}.`, `Least x = ${hl(lo)}`] };
+      if (kd === 'greatest') return { p: H.cat(`${sides} the greatest value of x is`), a: A.num(hi), params: { kd, a, b }, steps: [`The third side is less than the sum: x < ${a + b}.`, `Greatest x = ${hl(hi)}`] };
+      return { p: H.cat(`How many integers x make ${a}, ${b}, and x the sides of a triangle?`), a: A.num(hi - lo + 1), params: { kd, a, b }, steps: [`${Math.abs(a - b)} < x < ${a + b}, so x runs from ${lo} to ${hi}.`, `That's twice the smaller side, minus 1: ${hl(hi - lo + 1)}`] };
+    },
+  });
+  // calendar counting: days between dates, with "beginning" and "end" of a day
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const mlen = (m, y) => [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m];
+  G({
+    id: 'calendar', trick: 'units', col: { ms: 2, hs: 2 }, w: 0.3,
+    gen(r, lv, x = 1) {
+      const kd = r.pick(['span', 'span', 'primeDays', 'units']);
+      const y = r.pick([2024, 2025, 2026, 2027, 2028]);
+      if (kd === 'primeDays') { const m = r.int(0, 11), n = mlen(m, y); const P = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31].filter(d => d <= n);
+        return { p: H.cat(`The number of prime-numbered calendar days in ${MON[m]}${m === 1 ? `, ${y},` : ''} is`), a: A.num(P.length), params: { kd, m, y }, steps: [`${MON[m]} has ${n} days.`, `Primes up to ${n}: ${P.join(', ')}. That's ${hl(P.length)}`] }; }
+      if (kd === 'units') { const m = r.pick([1, 3, 5, 8, 10, 0, 6]), n = mlen(m, y); const u = r.pick(['hours', 'minutes']); const v = n * 24 * (u === 'minutes' ? 60 : 1);
+        return { p: H.cat(`The number of ${u} in ${MON[m]}, ${y}, is`), a: A.num(v), params: { kd, m, y, u }, steps: [`${MON[m]} ${y} has ${n} days.`, `${n} × 24${u === 'minutes' ? ' × 60' : ''} = ${hl(fm(v))}`] }; }
+      // from the end (or beginning) of one day to the beginning (or end) of another, months apart
+      const m1 = r.int(0, 9), d1 = r.int(1, mlen(m1, y)), m2 = Math.min(11, m1 + r.int(1, 1 + x)), d2 = r.int(1, mlen(m2, y));
+      const day = (m, d) => { let t = d; for (let i = 0; i < m; i++) t += mlen(i, y); return t; };
+      const gap = day(m2, d2) - day(m1, d1); const from = r.pick(['end', 'beginning']), to = r.pick(['end', 'beginning']);
+      const v = gap + (from === 'beginning' ? 1 : 0) + (to === 'end' ? 1 : 0) - 1;
+      const name = (m, d) => `${MON[m]} ${d}${m === 1 || m2 > 1 && m1 < 2 ? `, ${y}` : ''}`;
+      return { p: H.cat(`How many days are there from the ${from} of ${name(m1, d1)} to the ${to} of ${name(m2, d2)}?`), a: A.num(v), suffix: 'days', params: { kd, y, m1, d1, m2, d2, from, to },
+        steps: [`Day ${day(m1, d1)} to day ${day(m2, d2)} of the year is ${gap} days apart.`, `${from === 'beginning' ? `From the beginning counts ${MON[m1]} ${d1} itself` : `From the end skips ${MON[m1]} ${d1}`}; ${to === 'end' ? `to the end counts ${MON[m2]} ${d2}` : `to the beginning stops before ${MON[m2]} ${d2}`}.`, `${hl(v)} days`] };
+    },
+  });
+  // three terms in a geometric sequence: the middle term squared is the product of the outer two
+  G({
+    id: 'geoMiddle', trick: 'means', col: { ms: 2, hs: 2 }, w: 0.25,
+    gen(r, lv, x = 1) {
+      if (r.chance(0.5)) { const mid = r.int(3, 15 + 5 * x) * r.pick([1, 1, -1]);
+        return { p: H.cat(`If b, ${mid}, c forms a geometric sequence, then bc =`), a: A.num(mid * mid), params: { kd: 'prod', mid }, steps: [`In a geometric sequence the middle term squared equals the product of its neighbors.`, `bc = ${mid}² = ${hl(mid * mid)}`] }; }
+      const g = r.int(2, 6 + x), u = r.int(1, 9), w = r.int(1, 9); if (u === w) return this.gen(r, lv, x); const a = g * u * u, b = g * w * w;
+      return { p: H.cat(`If ${a}, x, ${b} is a geometric sequence and x > 0, then x =`), a: A.num(g * u * w), params: { kd: 'mean', a, b }, steps: [`x is the geometric mean: x² = ${a} × ${b}.`, `x = √(${a} × ${b}) = ${hl(g * u * w)}`] };
+    },
+  });
+  // probability of picking a kind of number from a small set, and matching dice
+  const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+  G({
+    id: 'probSet', trick: 'probability', col: { ms: 3, hs: 3 }, w: 0.3,
+    gen(r, lv, x = 1) {
+      if (r.chance(0.15)) { const k = r.pick([2, 3]); const v = q(1, 6 ** (k - 1));
+        return { p: H.cat(`The probability of rolling the same number on each die when rolling ${k === 2 ? 'two' : 'three'} fair 6-sided dice is`), a: A.num(v), params: { kd: 'dice', k }, steps: [`The first die can be anything; each other die must match it: (1/6) for each.`, `${hl(Qs(v))}`] }; }
+      const sets = [['the set of positive digits', [1, 2, 3, 4, 5, 6, 7, 8, 9]], ...[24, 36, 45, 48, 60, 72, 84, 90, 100].map(n => [`the set of factors of ${n}`, Array.from({ length: n }, (_, i) => i + 1).filter(d => n % d === 0)]), ...[20, 25, 30].map(n => [`the positive integers less than or equal to ${n}`, Array.from({ length: n }, (_, i) => i + 1)])];
+      const props = [['a prime number', isPrime], ['a composite number', n => n > 1 && !isPrime(n)], ['an even number', n => n % 2 === 0], ['a perfect square', n => Number.isInteger(Math.sqrt(n))], ['a multiple of 3', n => n % 3 === 0]];
+      const [sname, set] = r.pick(sets), [pname, f] = r.pick(props); const hit = set.filter(f); if (!hit.length || hit.length === set.length) return this.gen(r, lv, x);
+      const v = q(hit.length, set.length);
+      return { p: H.cat(`The probability of randomly selecting ${pname} from ${sname} is`), a: A.num(v, 'frac'), params: { kd: 'set', set, pi: props.findIndex(z => z[0] === pname) }, steps: [`The set has ${set.length} numbers: ${set.join(', ')}.`, `${hit.length} of them work: ${hit.join(', ')}.${pname === 'a prime number' || pname === 'a composite number' ? ' (1 is neither prime nor composite.)' : ''}`, `${hit.length}/${set.length} = ${hl(Qs(v))}`] };
+    },
+  });
+  // (mx + n)(qx + p) = ax² + bx + c: the product of all four constants is a × c
+  G({
+    id: 'factorConst', trick: 'roots', col: { ms: 4, hs: 3 }, w: 0.25,
+    gen(r, lv, x = 1) {
+      const m = r.int(1, 6), qq = r.int(1, 6), n = r.int(1, 13) * r.sign(), p = r.int(1, 13) * r.sign(); if (m * qq === 1) return this.gen(r, lv, x);
+      const a = m * qq, b = m * p + n * qq, c = n * p; if (b === 0) return this.gen(r, lv, x);
+      return { p: H.cat('If ', H.L(`(mx + n)(qx + p) = ${NS.poly([a, b, c]).l}`), ', where m, n, q, and p are constants, then mnqp ='), a: A.num(a * c), params: { kd: '-', m, n, qq, p },
+        steps: [`mq is the x² coefficient and np is the constant term, so mnqp = (mq)(np).`, `${a} × ${fm(c)} = ${hl(fm(a * c))}`] };
+    },
+  });
+  // lines and triangles from points, no three on a line
+  G({
+    id: 'linesPoints', trick: 'counting', col: { ms: 3, hs: 3 }, w: 0.2,
+    gen(r, lv, x = 1) {
+      const n = r.int(5, 9 + 2 * x), tri = r.chance(0.4); const v = tri ? M.C(n, 3) : M.C(n, 2);
+      return { p: H.cat(`How many ${tri ? 'triangles' : 'lines'} are determined by ${n} coplanar points, no three of which are collinear?`), a: A.num(v), params: { kd: tri ? 'tri' : 'line', n },
+        steps: [`Each ${tri ? 'triangle uses 3' : 'line uses 2'} of the points, in any order.`, `${n}C${tri ? 3 : 2} = ${hl(v)}`] };
+    },
+  });
+  // the mean of the first n primes
+  G({
+    id: 'meanPrimes', trick: 'meanMedian', col: { ms: 1, hs: 0 }, w: 0.2,
+    gen(r, lv, x = 1) {
+      const P = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]; const k = r.int(3 + x, 5 + x); const s = P.slice(0, k).reduce((t, v) => t + v, 0); const v = q(s, k);
+      return { p: H.cat(`The mean of the smallest ${k} primes is`), a: A.num(v), params: { kd: '-', k }, steps: [`${P.slice(0, k).join(' + ')} = ${s}`, `${s} ÷ ${k} = ${hl(Qs(v))}`] };
+    },
+  });
 })();

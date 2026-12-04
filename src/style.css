@@ -696,6 +696,17 @@ body.nolevel main { padding-bottom: 48px; }
 /* test codes in the history table stay on one line */
 table.t td .mono, table.t td button.mono { white-space: nowrap; }
 
+/* pacing chart on the test results */
+.pacewrap { overflow-x: auto; }
+svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }
+@media (max-width: 520px) { svg.pace { font-size: 15px; } }
+svg.pace text { fill: var(--ink-3); }
+svg.pace .g { stroke: var(--line); stroke-width: 1; }
+svg.pace .ref { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 4; }
+svg.pace .rl { fill: var(--ink-3); }
+svg.pace .you { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.pacefacts { margin: 12px 0 0; padding-left: 1.1em; color: var(--ink-2); }
+.pacefacts li { margin-bottom: 4px; }
 /* a highlighted stacked fraction gets the whole highlight, not a band through its middle */
 mark:has(.mfrac) { display: inline-block; background: var(--hi); border-radius: 3px; padding: 3px 5px; line-height: 1; }
 /* the bottom bar's six labels must fit a phone at any text size */

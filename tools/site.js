@@ -89,6 +89,9 @@ T.forEach((x, i) => {
 <div class="grid2" style="margin-top:22px"><div class="note"><b>Why it works</b>${NS.rich(t.why)}</div><div class="note watch"><b>Watch out</b>${NS.rich(t.watch)}</div></div>
 <h2>Try these</h2>
 <ol class="try">${tries.map(p => `<li>${probHtml(p, false)}${answerDetails(p)}</li>`).join('')}</ol>
+<h2>Print a worksheet</h2>
+<p class="muted">Twenty problems on this trick in the test sheet's layout, warm-up first, with the answer key on page 2.</p>
+<ul class="links" style="columns:1">${lvs.map(l => `<li>${fs.existsSync(path.join(DOCS, 'worksheets', `${x.slug}-${l}.pdf`)) ? `<a href="../../worksheets/${x.slug}-${l}.pdf">${LV[l]} worksheet (PDF)</a> or ` : ''}<a href="../../?level=${l}#ws-${id}-${l}-2">a new ${LV[l].toLowerCase()} sheet</a></li>`).join('')}</ul>
 <h2>Practice it with a timer</h2>
 <p class="muted">The app keeps giving you new problems like these, checks each answer, and shows the shortcut when you miss one.</p>
 <div class="row">${lvs.map(l => `<a class="btn${lvs.length > 1 && l === 'hs' ? ' ghost' : ''}" href="../../?level=${l}#t-${id}">Practice this trick${lvs.length > 1 ? ` (${LV[l].toLowerCase()})` : ''}</a>`).join('')}</div>
@@ -157,6 +160,8 @@ ${sample('ms')}
   specs.forEach(t => { if (fs.existsSync(path.join(DOCS, 'practice-tests', t.file))) urls.push({ loc: `practice-tests/${t.file}`, pri: '0.5' }); });
 }
 
+fs.writeFileSync(path.join(__dirname, 'worksheets.json'), JSON.stringify(T.flatMap(x => x.lvs.map(l => ({ id: x.id, lv: l, file: `${x.slug}-${l}.pdf` }))), null, 0));
+T.forEach(x => x.lvs.forEach(l => { if (fs.existsSync(path.join(DOCS, 'worksheets', `${x.slug}-${l}.pdf`))) urls.push({ loc: `worksheets/${x.slug}-${l}.pdf`, pri: '0.4' }); }));
 /* ---------- shared stylesheet and sitemap ---------- */
 fs.copyFileSync(path.join(__dirname, 'site.css'), path.join(DOCS, 'site.css'));
 fs.writeFileSync(path.join(DOCS, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>

@@ -710,6 +710,17 @@ body.nolevel main { padding-bottom: 48px; }
 /* test codes in the history table stay on one line */
 table.t td .mono, table.t td button.mono { white-space: nowrap; }
 
+/* pacing chart on the test results */
+.pacewrap { overflow-x: auto; }
+svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }
+@media (max-width: 520px) { svg.pace { font-size: 15px; } }
+svg.pace text { fill: var(--ink-3); }
+svg.pace .g { stroke: var(--line); stroke-width: 1; }
+svg.pace .ref { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 4; }
+svg.pace .rl { fill: var(--ink-3); }
+svg.pace .you { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.pacefacts { margin: 12px 0 0; padding-left: 1.1em; color: var(--ink-2); }
+.pacefacts li { margin-bottom: 4px; }
 /* a highlighted stacked fraction gets the whole highlight, not a band through its middle */
 mark:has(.mfrac) { display: inline-block; background: var(--hi); border-radius: 3px; padding: 3px 5px; line-height: 1; }
 /* the bottom bar's six labels must fit a phone at any text size */
@@ -4503,6 +4514,93 @@ NS.G({
       return { p: H.cat('(', H.sqrt(a), ' + ', H.sqrt(b), ') × ', H.n(k), ' ='), a: A.est(v), params: { kd, a, b, k }, steps: [`√${a} ≈ ${Math.sqrt(a).toFixed(1)} and √${b} ≈ ${Math.sqrt(b).toFixed(1)}; sum ≈ ${(Math.sqrt(a) + Math.sqrt(b)).toFixed(1)}.`, `× ${k} ≈ ${fm(Math.round(v.num()))}`] };
     },
   });
+
+  /* ===== gaps found by checking the real tests against these generators (coverage check, Dec 2026) ===== */
+  // integral sides of a triangle: the third side is strictly between the difference and the sum
+  G({
+    id: 'triIneq', trick: 'geoFacts', col: { ms: 3, hs: 3 }, w: 0.3,
+    gen(r, lv, x = 1) {
+      let a = r.int(2, 12 + 6 * x), b = r.int(2, 14 + 6 * x); if (a === b) b++; const lo = Math.abs(a - b) + 1, hi = a + b - 1;
+      const kd = r.pick(['least', 'greatest', 'count']);
+      const sides = `If ${a}, ${b}, and x are the integral sides of a triangle, then`;
+      if (kd === 'least') return { p: H.cat(`${sides} the least value of x is`), a: A.num(lo), params: { kd, a, b }, steps: [`The third side is more than the difference: x > ${Math.abs(a - b)}.`, `Least x = ${hl(lo)}`] };
+      if (kd === 'greatest') return { p: H.cat(`${sides} the greatest value of x is`), a: A.num(hi), params: { kd, a, b }, steps: [`The third side is less than the sum: x < ${a + b}.`, `Greatest x = ${hl(hi)}`] };
+      return { p: H.cat(`How many integers x make ${a}, ${b}, and x the sides of a triangle?`), a: A.num(hi - lo + 1), params: { kd, a, b }, steps: [`${Math.abs(a - b)} < x < ${a + b}, so x runs from ${lo} to ${hi}.`, `That's twice the smaller side, minus 1: ${hl(hi - lo + 1)}`] };
+    },
+  });
+  // calendar counting: days between dates, with "beginning" and "end" of a day
+  const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const mlen = (m, y) => [31, (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m];
+  G({
+    id: 'calendar', trick: 'units', col: { ms: 2, hs: 2 }, w: 0.3,
+    gen(r, lv, x = 1) {
+      const kd = r.pick(['span', 'span', 'primeDays', 'units']);
+      const y = r.pick([2024, 2025, 2026, 2027, 2028]);
+      if (kd === 'primeDays') { const m = r.int(0, 11), n = mlen(m, y); const P = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31].filter(d => d <= n);
+        return { p: H.cat(`The number of prime-numbered calendar days in ${MON[m]}${m === 1 ? `, ${y},` : ''} is`), a: A.num(P.length), params: { kd, m, y }, steps: [`${MON[m]} has ${n} days.`, `Primes up to ${n}: ${P.join(', ')}. That's ${hl(P.length)}`] }; }
+      if (kd === 'units') { const m = r.pick([1, 3, 5, 8, 10, 0, 6]), n = mlen(m, y); const u = r.pick(['hours', 'minutes']); const v = n * 24 * (u === 'minutes' ? 60 : 1);
+        return { p: H.cat(`The number of ${u} in ${MON[m]}, ${y}, is`), a: A.num(v), params: { kd, m, y, u }, steps: [`${MON[m]} ${y} has ${n} days.`, `${n} × 24${u === 'minutes' ? ' × 60' : ''} = ${hl(fm(v))}`] }; }
+      // from the end (or beginning) of one day to the beginning (or end) of another, months apart
+      const m1 = r.int(0, 9), d1 = r.int(1, mlen(m1, y)), m2 = Math.min(11, m1 + r.int(1, 1 + x)), d2 = r.int(1, mlen(m2, y));
+      const day = (m, d) => { let t = d; for (let i = 0; i < m; i++) t += mlen(i, y); return t; };
+      const gap = day(m2, d2) - day(m1, d1); const from = r.pick(['end', 'beginning']), to = r.pick(['end', 'beginning']);
+      const v = gap + (from === 'beginning' ? 1 : 0) + (to === 'end' ? 1 : 0) - 1;
+      const name = (m, d) => `${MON[m]} ${d}${m === 1 || m2 > 1 && m1 < 2 ? `, ${y}` : ''}`;
+      return { p: H.cat(`How many days are there from the ${from} of ${name(m1, d1)} to the ${to} of ${name(m2, d2)}?`), a: A.num(v), suffix: 'days', params: { kd, y, m1, d1, m2, d2, from, to },
+        steps: [`Day ${day(m1, d1)} to day ${day(m2, d2)} of the year is ${gap} days apart.`, `${from === 'beginning' ? `From the beginning counts ${MON[m1]} ${d1} itself` : `From the end skips ${MON[m1]} ${d1}`}; ${to === 'end' ? `to the end counts ${MON[m2]} ${d2}` : `to the beginning stops before ${MON[m2]} ${d2}`}.`, `${hl(v)} days`] };
+    },
+  });
+  // three terms in a geometric sequence: the middle term squared is the product of the outer two
+  G({
+    id: 'geoMiddle', trick: 'means', col: { ms: 2, hs: 2 }, w: 0.25,
+    gen(r, lv, x = 1) {
+      if (r.chance(0.5)) { const mid = r.int(3, 15 + 5 * x) * r.pick([1, 1, -1]);
+        return { p: H.cat(`If b, ${mid}, c forms a geometric sequence, then bc =`), a: A.num(mid * mid), params: { kd: 'prod', mid }, steps: [`In a geometric sequence the middle term squared equals the product of its neighbors.`, `bc = ${mid}² = ${hl(mid * mid)}`] }; }
+      const g = r.int(2, 6 + x), u = r.int(1, 9), w = r.int(1, 9); if (u === w) return this.gen(r, lv, x); const a = g * u * u, b = g * w * w;
+      return { p: H.cat(`If ${a}, x, ${b} is a geometric sequence and x > 0, then x =`), a: A.num(g * u * w), params: { kd: 'mean', a, b }, steps: [`x is the geometric mean: x² = ${a} × ${b}.`, `x = √(${a} × ${b}) = ${hl(g * u * w)}`] };
+    },
+  });
+  // probability of picking a kind of number from a small set, and matching dice
+  const isPrime = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+  G({
+    id: 'probSet', trick: 'probability', col: { ms: 3, hs: 3 }, w: 0.3,
+    gen(r, lv, x = 1) {
+      if (r.chance(0.15)) { const k = r.pick([2, 3]); const v = q(1, 6 ** (k - 1));
+        return { p: H.cat(`The probability of rolling the same number on each die when rolling ${k === 2 ? 'two' : 'three'} fair 6-sided dice is`), a: A.num(v), params: { kd: 'dice', k }, steps: [`The first die can be anything; each other die must match it: (1/6) for each.`, `${hl(Qs(v))}`] }; }
+      const sets = [['the set of positive digits', [1, 2, 3, 4, 5, 6, 7, 8, 9]], ...[24, 36, 45, 48, 60, 72, 84, 90, 100].map(n => [`the set of factors of ${n}`, Array.from({ length: n }, (_, i) => i + 1).filter(d => n % d === 0)]), ...[20, 25, 30].map(n => [`the positive integers less than or equal to ${n}`, Array.from({ length: n }, (_, i) => i + 1)])];
+      const props = [['a prime number', isPrime], ['a composite number', n => n > 1 && !isPrime(n)], ['an even number', n => n % 2 === 0], ['a perfect square', n => Number.isInteger(Math.sqrt(n))], ['a multiple of 3', n => n % 3 === 0]];
+      const [sname, set] = r.pick(sets), [pname, f] = r.pick(props); const hit = set.filter(f); if (!hit.length || hit.length === set.length) return this.gen(r, lv, x);
+      const v = q(hit.length, set.length);
+      return { p: H.cat(`The probability of randomly selecting ${pname} from ${sname} is`), a: A.num(v, 'frac'), params: { kd: 'set', set, pi: props.findIndex(z => z[0] === pname) }, steps: [`The set has ${set.length} numbers: ${set.join(', ')}.`, `${hit.length} of them work: ${hit.join(', ')}.${pname === 'a prime number' || pname === 'a composite number' ? ' (1 is neither prime nor composite.)' : ''}`, `${hit.length}/${set.length} = ${hl(Qs(v))}`] };
+    },
+  });
+  // (mx + n)(qx + p) = ax² + bx + c: the product of all four constants is a × c
+  G({
+    id: 'factorConst', trick: 'roots', col: { ms: 4, hs: 3 }, w: 0.25,
+    gen(r, lv, x = 1) {
+      const m = r.int(1, 6), qq = r.int(1, 6), n = r.int(1, 13) * r.sign(), p = r.int(1, 13) * r.sign(); if (m * qq === 1) return this.gen(r, lv, x);
+      const a = m * qq, b = m * p + n * qq, c = n * p; if (b === 0) return this.gen(r, lv, x);
+      return { p: H.cat('If ', H.L(`(mx + n)(qx + p) = ${NS.poly([a, b, c]).l}`), ', where m, n, q, and p are constants, then mnqp ='), a: A.num(a * c), params: { kd: '-', m, n, qq, p },
+        steps: [`mq is the x² coefficient and np is the constant term, so mnqp = (mq)(np).`, `${a} × ${fm(c)} = ${hl(fm(a * c))}`] };
+    },
+  });
+  // lines and triangles from points, no three on a line
+  G({
+    id: 'linesPoints', trick: 'counting', col: { ms: 3, hs: 3 }, w: 0.2,
+    gen(r, lv, x = 1) {
+      const n = r.int(5, 9 + 2 * x), tri = r.chance(0.4); const v = tri ? M.C(n, 3) : M.C(n, 2);
+      return { p: H.cat(`How many ${tri ? 'triangles' : 'lines'} are determined by ${n} coplanar points, no three of which are collinear?`), a: A.num(v), params: { kd: tri ? 'tri' : 'line', n },
+        steps: [`Each ${tri ? 'triangle uses 3' : 'line uses 2'} of the points, in any order.`, `${n}C${tri ? 3 : 2} = ${hl(v)}`] };
+    },
+  });
+  // the mean of the first n primes
+  G({
+    id: 'meanPrimes', trick: 'meanMedian', col: { ms: 1, hs: 0 }, w: 0.2,
+    gen(r, lv, x = 1) {
+      const P = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]; const k = r.int(3 + x, 5 + x); const s = P.slice(0, k).reduce((t, v) => t + v, 0); const v = q(s, k);
+      return { p: H.cat(`The mean of the smallest ${k} primes is`), a: A.num(v), params: { kd: '-', k }, steps: [`${P.slice(0, k).join(' + ')} = ${s}`, `${s} ÷ ${k} = ${hl(Qs(v))}`] };
+    },
+  });
 })();
 
 /* ===== the trick library =====
@@ -4702,7 +4800,7 @@ NS.G({
       why: R`Multiplication and division have the same rank. So do addition and subtraction.`,
       watch: R`$12 \div 4 \times 3 = 9$, not 1.` },
     meanMedian: { unit: 'every', title: 'Mean, median, mode', s: R`Averages and middles of short lists.`,
-      how: [R`Mean: total ÷ count. A missing value is (count × mean) minus the rest.`, R`Median: sort, then take the middle, or average the two middles.`, R`Mode: the value that shows up most. Range: largest minus smallest.`],
+      how: [R`Mean: total ÷ count. A missing value is (count × mean) minus the rest.`, R`Median: sort, then take the middle, or average the two middles.`, R`Mode: the value that shows up most. Range: largest minus smallest.`, R`The first primes: 2, 3, 5, 7, 11, 13, 17 add to 10, 17, 28, 41, 58. Divide by how many you took.`],
       why: R`The mean times the count is always the total.`,
       watch: R`Sort before you look for the median.` },
     consumer: { unit: 'every', title: 'Prices, discounts, interest', s: R`Unit prices, sale prices, tips and simple interest.`,
@@ -4714,7 +4812,7 @@ NS.G({
       why: R`Equal ratios are scaled copies of each other.`,
       watch: R`When the scale isn't a whole number, cross-multiply.` },
     units: { unit: 'every', title: 'Unit conversions', s: R`Length, capacity, weight, time, area and volume.`,
-      how: [R`1 mile = 5280 ft = 1760 yd. 1 gal = 4 qt = 8 pt = 16 c = 128 fl oz. 1 lb = 16 oz. 1 ton = 2000 lb. 1 gal = 231 in³. 1 in = 2.54 cm.`, R`Area and volume use the square or cube of the conversion: 1 ft² = 144 in², 1 yd³ = 27 ft³.`, R`A fraction of a mixed amount: convert to the small unit first. $\tfrac34$ of 3 gal 2 qt is $\tfrac34$ of 14 qt, which is 10.5 qt or 21 pints.`, R`Given a rate like 1 gram = .04 oz, divide: 6 oz ÷ .04 = 150 grams.`],
+      how: [R`1 mile = 5280 ft = 1760 yd. 1 gal = 4 qt = 8 pt = 16 c = 128 fl oz. 1 lb = 16 oz. 1 ton = 2000 lb. 1 gal = 231 in³. 1 in = 2.54 cm.`, R`Area and volume use the square or cube of the conversion: 1 ft² = 144 in², 1 yd³ = 27 ft³.`, R`A fraction of a mixed amount: convert to the small unit first. $\tfrac34$ of 3 gal 2 qt is $\tfrac34$ of 14 qt, which is 10.5 qt or 21 pints.`, R`Given a rate like 1 gram = .04 oz, divide: 6 oz ÷ .04 = 150 grams.`, R`Days between dates: count days of the year. From the end of one day to the beginning of another leaves out both ends; from the beginning to the end counts both.`],
       why: R`A square foot is 12 inches by 12 inches.`,
       watch: R`Big unit to small unit: multiply. Small to big: divide.` },
     roman: { unit: 'every', title: 'Roman numerals', s: R`Reading them as ordinary numbers, and doing arithmetic with them.`,
@@ -4774,7 +4872,7 @@ NS.G({
       why: R`$y = kx$ or $y = \tfrac kx$.`,
       watch: R`Read which kind it is before you start.` },
     roots: { unit: 'alg', title: 'Sum and product of roots', s: R`Questions about the roots of $ax^2 + bx + c = 0$ (or a cubic).`,
-      how: [R`Sum $= -\tfrac ba$. Product $= \tfrac ca$.`, R`Discriminant: $b^2 - 4ac$.`, R`Sum of the squares of the roots: (sum)$^2 - 2$(product).`, R`Cubic $ax^3 + bx^2 + cx + d$: sum $-\tfrac ba$, product $-\tfrac da$.`, R`Cubic, with pairs $= PQ + QR + RP = \tfrac ca$: $(P + Q)(Q + R)(R + P) = $ sum × pairs − product. The harmonic mean of the roots is $\tfrac{3 \cdot \text{product}}{\text{pairs}}$.`, R`Combinations: $(P + 1)(Q + 1) = PQ + (P + Q) + 1$. $P^2 + kPQ + Q^2 = (P + Q)^2 + (k - 2)PQ$. Arithmetic mean $\tfrac{P + Q}2$, harmonic mean $\tfrac{2PQ}{P + Q}$.`, R`$a(bx - c)^2 = d$: square-root first, $bx - c = \pm\sqrt{d/a}$. If $f(x)$ has roots $m$ and $n$, then $f(x - t)$ has roots $m + t$ and $n + t$.`],
+      how: [R`Sum $= -\tfrac ba$. Product $= \tfrac ca$.`, R`Discriminant: $b^2 - 4ac$.`, R`Sum of the squares of the roots: (sum)$^2 - 2$(product).`, R`Cubic $ax^3 + bx^2 + cx + d$: sum $-\tfrac ba$, product $-\tfrac da$.`, R`Cubic, with pairs $= PQ + QR + RP = \tfrac ca$: $(P + Q)(Q + R)(R + P) = $ sum × pairs − product. The harmonic mean of the roots is $\tfrac{3 \cdot \text{product}}{\text{pairs}}$.`, R`Combinations: $(P + 1)(Q + 1) = PQ + (P + Q) + 1$. $P^2 + kPQ + Q^2 = (P + Q)^2 + (k - 2)PQ$. Arithmetic mean $\tfrac{P + Q}2$, harmonic mean $\tfrac{2PQ}{P + Q}$.`, R`$a(bx - c)^2 = d$: square-root first, $bx - c = \pm\sqrt{d/a}$. If $f(x)$ has roots $m$ and $n$, then $f(x - t)$ has roots $m + t$ and $n + t$.`, R`If $(mx + n)(qx + p) = ax^2 + bx + c$, then $mq = a$ and $np = c$, so $mnqp = ac$ without factoring.`],
       why: R`$a(x - r)(x - s)$ expands to $ax^2 - a(r + s)x + ars$.`,
       watch: R`The sum has a minus sign: $-\tfrac ba$.` },
     vertex: { unit: 'alg', title: 'Vertex of a parabola', s: R`The max or min of a quadratic.`,
@@ -4808,7 +4906,7 @@ NS.G({
       why: R`Walking around a polygon, you turn a full 360°.`,
       watch: R`Given an interior angle, find the exterior angle first, then $n = 360 \div$ exterior.` },
     geoFacts: { unit: 'geo', title: 'Angle facts and similar triangles', s: R`Missing angles, exterior angles, inscribed angles, complements and similar figures.`,
-      how: [R`Triangle angles add to 180°. An exterior angle equals the two far interior angles added together.`, R`Complements add to 90°, supplements to 180°. An inscribed angle is half its arc.`, R`Similar figures: every length scales by the same factor.`, R`Scale factor $k$: perimeters multiply by $k$, areas by $k^2$, volumes by $k^3$.`, R`Triangle angles in arithmetic progression: the middle one is 60°. Quadrilateral: the smallest and largest add to 180°, and so do the other two.`, R`Parallelograms and trapezoids: the two angles along one side add to 180°.`],
+      how: [R`Triangle angles add to 180°. An exterior angle equals the two far interior angles added together.`, R`Complements add to 90°, supplements to 180°. An inscribed angle is half its arc.`, R`Similar figures: every length scales by the same factor.`, R`Scale factor $k$: perimeters multiply by $k$, areas by $k^2$, volumes by $k^3$.`, R`Triangle angles in arithmetic progression: the middle one is 60°. Quadrilateral: the smallest and largest add to 180°, and so do the other two.`, R`Parallelograms and trapezoids: the two angles along one side add to 180°.`, R`Integral sides $a$, $b$, $x$: $x$ is strictly between $|a - b|$ and $a + b$. For 5, 9 and x: x runs from 5 to 13, so 9 values.`],
       why: R`A handful of theorems cover nearly all of these.`,
       watch: R`In an isosceles triangle the two base angles match, not the vertex angle and a base angle.` },
     rightTri: { unit: 'geo', title: 'Right triangles and triples', s: R`Finding a side, the area, or the altitude to the hypotenuse.`,
@@ -4842,7 +4940,7 @@ NS.G({
       why: R`Each element is either in a subset or not.`,
       watch: R`The empty set counts as a subset.` },
     counting: { unit: 'count', title: 'Permutations, combinations, factorials', s: R`$_nP_r$, $_nC_r$, factorial ratios and arranging letters.`,
-      how: [R`$_nP_r$: multiply $r$ numbers counting down from $n$.`, R`$_nC_r = {_nP_r} \div r!$.`, R`Letters with repeats: $n!$ divided by the factorial of each repeat count.`, R`$\tfrac{a!}{b!}$: multiply down from $a$ until you reach $b + 1$.`, R`Numbers made from given digits: fill the restricted place first (no leading 0, an odd last digit, a big enough first digit), then count down for the rest.`, R`Pascal's rule: $ {}_nC_k + {}_nC_{k+1} = {}_{n+1}C_{k+1}$.`, R`A committee of $k$ from $n$ people: $\binom nk$. People in a line: $n!$. Outfits: multiply the choices.`],
+      how: [R`$_nP_r$: multiply $r$ numbers counting down from $n$.`, R`$_nC_r = {_nP_r} \div r!$.`, R`Letters with repeats: $n!$ divided by the factorial of each repeat count.`, R`$\tfrac{a!}{b!}$: multiply down from $a$ until you reach $b + 1$.`, R`Numbers made from given digits: fill the restricted place first (no leading 0, an odd last digit, a big enough first digit), then count down for the rest.`, R`Pascal's rule: $ {}_nC_k + {}_nC_{k+1} = {}_{n+1}C_{k+1}$.`, R`A committee of $k$ from $n$ people: $\binom nk$. People in a line: $n!$. Outfits: multiply the choices.`, R`$n$ points, no three on a line: $_nC_2$ lines and $_nC_3$ triangles.`],
       why: R`Order matters in a permutation and not in a combination.`,
       watch: R`$_nC_r = {_nC_{n - r}}$, so $_{10}C_8 = {_{10}C_2} = 45$.` },
     factorialTrick: { unit: 'count', title: R`$\frac{n! \pm (n-2)!}{(n-1)!}$`, s: R`A factorial fraction like $\tfrac{8! - 6!}{7!}$.`,
@@ -4850,7 +4948,7 @@ NS.G({
       why: R`Dividing factorials cancels everything they share.`,
       watch: R`With the minus sign, borrow a whole: $8 - \tfrac17 = 7\tfrac67$.` },
     probability: { unit: 'count', title: 'Probability and odds', s: R`Dice, coins and marbles.`,
-      how: [R`Probability = favorable ÷ total.`, R`Two dice: sums 2 through 12 happen 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1 ways out of 36.`, R`Odds in favor = favorable : unfavorable.`, R`Cards: count, and don't count the overlap twice. A heart or a face card is $13 + 12 - 3 = 22$ cards.`, R`After one draw without replacement, the second draw is from one fewer, and the first color has one fewer.`, R`Odds of losing $a : b$ means the chance of winning is $\tfrac b{a + b}$.`, R`Two 4-sided dice: sums 2 to 8 happen 1, 2, 3, 4, 3, 2, 1 ways out of 16.`],
+      how: [R`Probability = favorable ÷ total.`, R`Two dice: sums 2 through 12 happen 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1 ways out of 36.`, R`Odds in favor = favorable : unfavorable.`, R`Cards: count, and don't count the overlap twice. A heart or a face card is $13 + 12 - 3 = 22$ cards.`, R`After one draw without replacement, the second draw is from one fewer, and the first color has one fewer.`, R`Odds of losing $a : b$ means the chance of winning is $\tfrac b{a + b}$.`, R`Two 4-sided dice: sums 2 to 8 happen 1, 2, 3, 4, 3, 2, 1 ways out of 16.`, R`Picking from a set: list the set, count the ones that work, reduce. 1 is neither prime nor composite.`],
       why: R`Odds compare the two outcomes to each other, not to the total.`,
       watch: R`Without replacement, the second draw has one fewer marble.` },
 
@@ -4975,7 +5073,7 @@ NS.G({
       why: R`$|x - h|$ is the distance from $x$ to $h$, so the solutions are balanced around $h$.`,
       watch: R`With $<$ the ends drop out. When $-\tfrac ba$ isn't a whole number, the integer solutions aren't centered on it, so list the ends.` },
     means: { unit: 'every', title: 'Geometric and harmonic means', s: R`"The harmonic mean of 2 and 3 is ___", "The geometric mean of 4, 6, and 9 is ___".`,
-      how: [R`Geometric mean of two numbers: $\sqrt{ab}$. Of three: $\sqrt[3]{abc}$. 4, 6 and 9: $\sqrt[3]{216} = 6$.`, R`Harmonic mean of two numbers: $\tfrac{2ab}{a + b}$. 2 and 3: $\tfrac{12}5 = 2\tfrac25$.`, R`Powers of one base: the geometric mean averages the exponents. $5^9, 5^{10}, 5^{11}, 5^{14}$ → $5^{11}$.`, R`If the root isn't whole, simplify it: $\sqrt{12 \cdot 10} = \sqrt{120} = 2\sqrt{30}$.`],
+      how: [R`Geometric mean of two numbers: $\sqrt{ab}$. Of three: $\sqrt[3]{abc}$. 4, 6 and 9: $\sqrt[3]{216} = 6$.`, R`Harmonic mean of two numbers: $\tfrac{2ab}{a + b}$. 2 and 3: $\tfrac{12}5 = 2\tfrac25$.`, R`Powers of one base: the geometric mean averages the exponents. $5^9, 5^{10}, 5^{11}, 5^{14}$ → $5^{11}$.`, R`If the root isn't whole, simplify it: $\sqrt{12 \cdot 10} = \sqrt{120} = 2\sqrt{30}$.`, R`If $b$, $m$, $c$ is a geometric sequence, $bc = m^2$: the middle term is the geometric mean of its neighbors.`],
       why: R`The geometric mean is the side of the square (or cube) with the same area (or volume) as the numbers multiplied together. The harmonic mean is the reciprocal of the average reciprocal.`,
       watch: R`For two different positive numbers, harmonic < geometric < arithmetic. Use it as a check.` },
     equilateral: { unit: 'geo', title: 'Equilateral triangles and hexagons', s: R`"The area of an equilateral triangle with side 10 is $k\sqrt3$. $k = $ ___"`,
@@ -5714,14 +5812,14 @@ NS.G({
   }
   function route() {
     const h = location.hash.slice(1) || 'home';
-    if ((!lv() && h !== 'display' && !h.startsWith('print-')) || h === 'level') { if (h !== 'level' && h !== 'home') state.afterLevel = h; return viewLevel(); }
+    if ((!lv() && h !== 'display' && !h.startsWith('print-') && !h.startsWith('ws-')) || h === 'level') { if (h !== 'level' && h !== 'home') state.afterLevel = h; return viewLevel(); }
     const [v, ...rest] = h.split('-'); const arg = rest.join('-');
     if (state.session && !state.session.done && v !== 'practice' && v !== 't') endSession(true);
     state.view = v;
     if (state.memo && v !== 'memorize') state.memo = null;
-    const views = { home: viewHome, tricks: viewTricks, t: () => viewLesson(arg), memorize: () => viewMemorize(arg), practice: viewPractice, test: viewTests, progress: viewProgress, print: () => viewPrint(arg), display: viewDisplay };
+    const views = { home: viewHome, tricks: viewTricks, t: () => viewLesson(arg), memorize: () => viewMemorize(arg), practice: viewPractice, test: viewTests, progress: viewProgress, ws: () => viewWorksheet(arg), print: () => viewPrint(arg), display: viewDisplay };
     (views[v] || viewHome)();
-    setNav(v === 't' ? 'tricks' : v === 'print' ? 'test' : v);
+    setNav(v === 't' || v === 'ws' ? 'tricks' : v === 'print' ? 'test' : v);
     { const aa = $('.aa'); if (aa) aa.setAttribute('aria-current', v === 'display' ? 'page' : 'false'); }
     if (!state.keepScroll) window.scrollTo(0, 0); state.keepScroll = false;
   }
@@ -5819,6 +5917,7 @@ NS.G({
           <section class="lsec"><h3>How</h3><ol class="how">${t.how.map(s => `<li><span>${NS.rich(s)}</span></li>`).join('')}</ol></section>
           <div class="card example" id="example"></div>
           <div class="grid2" style="gap:24px"><div class="note why"><b>Why it works</b>${NS.rich(t.why)}</div><div class="note watch"><b>Watch out</b>${NS.rich(t.watch)}</div></div>
+          <p class="small"><button class="btn link" data-go="ws" data-arg="${id}-${l}">Print a worksheet</button> <span class="faint">20 problems on this trick for paper practice, with an answer key</span></p>
           ${nextId ? `<p class="faint small">Next in the list: <button class="btn link" data-go="t" data-arg="${nextId}">${NS.rich(trickName(nextId))} →</button></p>` : ''}
         </article>
         <aside class="sticky"><div class="card" id="tryit"></div></aside>
@@ -6250,7 +6349,7 @@ NS.G({
       if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); focusQ(i + 1); }
       if (e.key === 'ArrowUp') { e.preventDefault(); focusQ(i - 1); }
     });
-    sheet.addEventListener('input', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.answers[i] = e.target.value; $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`; });
+    sheet.addEventListener('input', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.answers[i] = e.target.value; if (!T.at) T.at = []; if (e.target.value.trim()) T.at[i] = (Date.now() - T.start) / 1000; $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`; });
     sheet.addEventListener('focusin', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.cur = i; $$('.q.cur').forEach(x => x.classList.remove('cur')); $('#q' + i).classList.add('cur'); if (touch) { const d = $('.dock'); if (d) d.innerHTML = keypadHtml(T.probs[i], true); } });
     sheet.addEventListener('click', e => { const q = e.target.closest('.q'); if (q && !e.target.classList.contains('ans')) focusQ(+q.dataset.i); });
     focusQ(T.cur || 0, !T.cur);
@@ -6294,6 +6393,7 @@ NS.G({
         ${r.skipped ? `<p class="small" style="margin-top:14px">Skips cost as much as wrong answers. ${r.skipped} skip${r.skipped > 1 ? 's' : ''} took ${4 * r.skipped} points. If you can’t solve one, a guess is better than a blank.</p>` : ''}
         <p class="small muted" style="margin-top:14px">Test code <b class="mono" style="color:var(--ink)">${T.code}</b>. Share it and teammates get this same test. <button class="btn link small" data-act="copyCode">Copy</button>&ensp;<button class="btn link small" data-act="printCode">Print it</button></p>
         <div class="row" style="margin-top:12px"><button class="btn hi" data-act="testAgain">New test</button><button class="btn ghost" data-act="testMenu">Test options</button>${missTricks.length ? `<button class="btn ghost" data-act="drillMissed">Drill what I missed</button>` : ''}</div></div>
+      ${paceHtml(T)}
       ${missTricks.length ? `<div class="card"><h3 style="margin-bottom:10px">Review these tricks</h3><div class="row">${missTricks.map(id => `<button class="btn small ghost" data-go="t" data-arg="${id}">${NS.rich(trickName(id))}</button>`).join('')}</div></div>` : ''}
       <div><h2 style="margin-bottom:10px">Your sheet</h2><p class="muted small" style="margin-bottom:12px">Tap any problem you missed to see the shortcut.</p>
       <div>${pages(T.probs, (p, i) => { const m = r.marks[i]; const given = T.answers[i];
@@ -6301,6 +6401,38 @@ NS.G({
           <div class="keyline">${m === 'ok' ? `<span class="m" style="color:var(--ok)">${esc(given)}</span>` : `${given && given.trim() ? `<span class="m" style="color:var(--bad);text-decoration:line-through">${esc(given)}</span>` : m === 'skip' ? '<span style="color:var(--bad)">skipped</span>' : ''}<span>key:</span><span class="m">${R(NS.keyHtml(p.a), true)}</span>`}
           ${m !== 'ok' ? `<button class="btn link small" data-act="showWhy" data-i="${i}">Shortcut</button>` : ''}</div><div class="why" id="why${i}"></div></div>`; })}</div></div>
     </div>`;
+  }
+
+  // Pacing: where the student was at each moment, against the steady paces that reach half, three quarters and all
+  // of the test by the bell; how long each block of 20 took; and the problems that ate the most time.
+  function paceHtml(T) {
+    const at = T.at || []; const done = T.probs.map((_, i) => i).filter(i => at[i] != null && T.answers[i] && T.answers[i].trim()).sort((a, b) => at[a] - at[b]);
+    if (done.length < 3) return '';
+    const N = T.probs.length, dur = T.dur, end = T.timeUp ? dur : T.used;
+    const W = 480, Hh = 200, px = t => 30 + (t / dur) * (W - 66), py = n => Hh - 24 - (n / N) * (Hh - 40);
+    let reach = 0; const pts = [[0, 0]]; done.forEach(i => { pts.push([at[i], reach]); reach = Math.max(reach, i + 1); pts.push([at[i], reach]); }); pts.push([end, reach]);
+    const path = pts.map(([t, n], k) => `${k ? 'L' : 'M'}${px(t).toFixed(1)} ${py(n).toFixed(1)}`).join(' ');
+    const refs = [0.5, 0.75, 1].map(f => Math.round(N * f));
+    const reachAt = t => { let r = 0; done.forEach(i => { if (at[i] <= t) r = Math.max(r, i + 1); }); return r; };
+    const ticks = Array.from({ length: Math.floor(dur / 60) + 1 }, (_, m) => m * 60).filter(t => t <= dur && (dur <= 180 || t % 120 === 0));
+    const svg = `<svg class="pace" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Problem reached over time, with steady paces to problems ${refs.join(', ')}">
+      ${ticks.map(t => `<line x1="${px(t)}" x2="${px(t)}" y1="${py(0)}" y2="${py(N)}" class="g"/><text x="${px(t)}" y="${Hh - 6}" text-anchor="middle">${fmtTime(t)}</text>`).join('')}
+      ${[0, N / 2, N].map(n => `<text x="26" y="${py(n) + 4}" text-anchor="end">${n}</text>`).join('')}
+      ${refs.map(n => `<line x1="${px(0)}" y1="${py(0)}" x2="${px(dur)}" y2="${py(n)}" class="ref"/><text x="${px(dur) + 6}" y="${py(n) + 4}" class="rl">${n}</text>`).join('')}
+      <path d="${path}" class="you"/></svg>`;
+    const half = reachAt(dur / 2), lastAt = at[done[done.length - 1]], avg = lastAt / Math.max(1, reach);
+    const goal = refs.find(n => n > reach) || null;
+    const gaps = done.map((i, k) => [i, at[i] - (k ? at[done[k - 1]] : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(g => g[1] >= 8);
+    const blocks = N === 80 ? [0, 1, 2, 3].map(b => { const inB = done.filter(i => i >= b * 20 && i < b * 20 + 20); if (!inB.length) return null; const first = Math.min(...done.filter(i => i >= b * 20).map(i => at[i]).concat(Infinity)); const prevEnd = b ? Math.max(0, ...done.filter(i => i < b * 20).map(i => at[i])) : 0; const last = Math.max(...inB.map(i => at[i])); const top = Math.max(...inB) + 1; return [b, last - Math.min(prevEnd, first), top]; }).filter(Boolean) : [];
+    return `<div class="card"><h3 style="margin-bottom:4px">Pacing</h3>
+      <p class="small muted" style="margin-bottom:10px">Your line is the problem you had reached at each moment. The gray lines are steady paces that reach problems ${refs.join(', ')} by the bell.</p>
+      <div class="pacewrap">${svg}</div>
+      <ul class="pacefacts small">
+        <li>At ${fmtTime(dur / 2)} you were on problem ${half}${half ? '' : ' (nothing answered yet)'}. You averaged ${avg.toFixed(1)} seconds a problem.</li>
+        ${goal ? `<li>Reaching problem ${goal} takes ${(dur / goal).toFixed(1)} seconds a problem.</li>` : ''}
+        ${blocks.length ? `<li>Time per block: ${blocks.map(([b, t, top]) => `${top === b * 20 + 20 ? COLR[b + 1] : `${b * 20 + 1}–${top}`}, ${fmtTime(Math.round(t))}`).join('; ')}.</li>` : ''}
+        ${gaps.length ? `<li>Most time on: ${gaps.map(([i, g]) => `(${T.probs[i].n}) ${Math.round(g)}s`).join(', ')}. ${gaps.length > 1 ? 'Those' : 'That'} may be worth skipping past next time, or drilling.</li>` : ''}
+      </ul></div>`;
   }
 
   /* ---------- printable test: a contest-style sheet, answer key on its own page ---------- */
@@ -6323,18 +6455,12 @@ NS.G({
   }
   // an absolutely placed line of the header: x and y are the real sheet's text positions in points
   const at = (x, y, cls, html, extra = '') => `<div class="ua2 ${cls}" style="left:${(x - PG.left).toFixed(1)}pt;top:${(y - PG.top).toFixed(1)}pt;${extra}">${html}</div>`;
-  function viewPrint(code) {
-    const spec = NS.readTestCode(code || '');
-    // a printed test carries its own level, so any code prints, whatever level this browser is set to
-    if (!spec) { main.innerHTML = `<button class="back" data-go="test">${IC.left} Tests</button><div class="empty" style="margin-top:16px">That test code didn’t work. Codes look like HF-7K2M.</div>`; return; }
-    const probs = NS.buildTest(spec.lv, spec.seed, spec.cols, spec.diff); const full = spec.cols.length === 4;
-    const dn = NS.DIFFS[NS.diffIdx(spec.diff)].name; const tc = NS.testCode(spec.lv, spec.cols, spec.seed, spec.diff);
-    const lvShort = spec.lv === 'hs' ? 'HS' : 'MS';
-    const what = testPhrase(spec.lv, spec.cols, spec.diff);
-    const us = n => '_'.repeat(n);
-    const head = `<div class="uhd">
+  // the header of a UIL sheet: title, score boxes, contestant's number, directions. line2 names the test.
+  function uilHead(line2, n, full) {
+    const us = k => '_'.repeat(k);
+    return `<div class="uhd">
       ${at(70.5, 39.8, 't14 ctr', 'Number Sense Practice Test', 'width:516pt')}
-      ${at(70.5, 56.2, 't14 ctr', `${lvShort} • ${full ? '' : `Problems ${COLR[spec.cols[0]]} • `}${dn} • ${tc}`, 'width:516pt')}
+      ${at(70.5, 56.2, 't14 ctr', line2, 'width:516pt')}
       ${at(481, 76.3, 'a10', 'Final')}${at(510.4, 76.3, 'a10', us(6))}${at(553.4, 76.3, 'a10', us(6))}
       ${at(479.5, 94.2, 'a10', '2nd')}${at(511.3, 94.2, 'a10', us(6))}${at(555.1, 94.2, 'a10', us(6))}
       ${at(478.4, 112.2, 'a10', '1st')}${at(509.5, 112.2, 'a10', us(6))}${at(553.2, 112.2, 'a10', us(6))}
@@ -6343,23 +6469,61 @@ NS.G({
       ${at(45, 125.5, 't10b', 'Read directions carefully<br>before beginning test')}
       ${at(258.5, 125.5, 't10b ctr', 'DO NOT UNFOLD THIS SHEET<br>UNTIL TOLD TO BEGIN', 'width:146.7pt')}
       ${full ? at(45, 160.5, 'udir', ['<b>Directions:</b>  Do not turn this page until the person conducting this test gives the signal to begin. This is a ten-minute test. There are', '80 problems. Solve accurately and quickly as many as you can in the order in which they appear. ALL PROBLEMS ARE TO BE', 'SOLVED MENTALLY. Make no calculations with paper and pencil. Write only the answer in the space provided at the end of', 'each problem. Problems marked with a ( * ) require approximate integral answers; any answer to a starred problem that is within', 'five percent of the exact answer will be scored correct; all other problems require exact answers.'].map((t, k, a) => `<span class="${k < a.length - 1 ? 'jl' : 'jlast'}">${t}</span>`).join(''), 'width:530.5pt')
-        : at(45, 160.5, 'udir', `<b>Directions:</b> Do not turn this page until the person conducting this test gives the signal to begin. This is a two-and-a-half-minute test. There are ${probs.length} problems. Solve accurately and quickly as many as you can in the order in which they appear. ALL PROBLEMS ARE TO BE SOLVED MENTALLY. Make no calculations with paper and pencil. Write only the answer in the space provided at the end of each problem. Problems marked with a ( * ) require approximate integral answers; any answer to a starred problem that is within five percent of the exact answer will be scored correct; all other problems require exact answers.`, 'width:530.5pt')}
+        : at(45, 160.5, 'udir', `<b>Directions:</b> Do not turn this page until the person conducting this test gives the signal to begin. This is a two-and-a-half-minute test. There are ${n} problems. Solve accurately and quickly as many as you can in the order in which they appear. ALL PROBLEMS ARE TO BE SOLVED MENTALLY. Make no calculations with paper and pencil. Write only the answer in the space provided at the end of each problem. Problems marked with a ( * ) require approximate integral answers; any answer to a starred problem that is within five percent of the exact answer will be scored correct; all other problems require exact answers.`, 'width:530.5pt')}
       ${at(45, 229.6, 'a9b', 'The person conducting this contest should explain these directions to the contestants.')}
       ${at(70.5, 250.6, 'a9b ctr', 'STOP -- WAIT FOR SIGNAL!', 'width:516pt')}
     </div>`;
-    const pages = (full ? [0, 1] : [0]).map(i => `<section class="upage up${i + 1}">${i === 0 ? head : ''}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>`);
-    const key = `<section class="upage ukey"><div class="ukh">
+  }
+  // the answer key's header, as on the real key
+  function uilKey(line2) {
+    return `<section class="upage ukey"><div class="ukh">
       ${at(36, 39, 't11b', 'DO NOT DISTRIBUTE TO STUDENTS BEFORE OR DURING THE CONTEST')}
-      ${at(36, 64.1, 't12b', `Number Sense Answer Key ${lvShort} • ${dn} • ${tc}`)}
+      ${at(36, 64.1, 't12b', line2)}
       ${at(36, 76.5, 't10b', '*number) x — y means an integer between x and y inclusive')}
       ${at(36, 87.2, 't10b', `NOTE: If an answer is of the type like ${R('\u0001\\tfrac23\u0002')} it cannot be written as a repeating decimal`)}
     </div><div class="ukcols"></div></section>`;
+  }
+  function viewPrint(code) {
+    const spec = NS.readTestCode(code || '');
+    // a printed test carries its own level, so any code prints, whatever level this browser is set to
+    if (!spec) { main.innerHTML = `<button class="back" data-go="test">${IC.left} Tests</button><div class="empty" style="margin-top:16px">That test code didn’t work. Codes look like HF-7K2M.</div>`; return; }
+    const probs = NS.buildTest(spec.lv, spec.seed, spec.cols, spec.diff); const full = spec.cols.length === 4;
+    const dn = NS.DIFFS[NS.diffIdx(spec.diff)].name; const tc = NS.testCode(spec.lv, spec.cols, spec.seed, spec.diff);
+    const lvShort = spec.lv === 'hs' ? 'HS' : 'MS';
+    const what = testPhrase(spec.lv, spec.cols, spec.diff);
+    const head = uilHead(`${lvShort} • ${full ? '' : `Problems ${COLR[spec.cols[0]]} • `}${dn} • ${tc}`, probs.length, full);
+    const pages = (full ? [0, 1] : [0]).map(i => `<section class="upage up${i + 1}">${i === 0 ? head : ''}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>`);
+    const key = uilKey(`Number Sense Answer Key ${lvShort} • ${dn} • ${tc}`);
     main.innerHTML = `<div class="noprint"><button class="back" data-go="test">${IC.left} Tests</button>
       <header class="pagehead" style="margin-top:10px"><h1>Print a test</h1><p class="lede">${what[0].toUpperCase() + what.slice(1)}, laid out like a UIL test sheet on letter paper, with the answer key on the last page. Students can also take this test on the site with code <b class="mono">${tc}</b>.</p></header>
       <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button><button class="btn ghost" data-act="printNew">A different test</button></div>
       <p class="faint small" id="printmsg">Print double-sided so it matches a real test sheet. The answer key is the last page, so you can keep it back. In the print window, open <b>More settings</b> and check that Margins is <b>Default</b>, Scale is <b>Default</b>, and <b>Headers and footers</b> is off. If the Print button does nothing, use your browser’s Print command (Ctrl+P, or ⌘P on a Mac).</p></div>
       <div class="paper" id="paper">${pages.join('')}${key}</div>`;
     state.printSpec = spec; state.printProbs = probs; state.printFull = full;
+    fitPaper();
+  }
+  // A worksheet: 20 problems on one trick on a UIL sheet, exactly as a 20-problem test prints (1–10 warm-up,
+  // 11–20 at contest level), with the answer key on the second page. Route: ws-<trick>-<level>-<sheet>.
+  function viewWorksheet(arg) {
+    const [id, lvArg, nArg] = String(arg || '').split('-'); const t = NS.TRICKS[id];
+    const lvls = ['ms', 'hs'].filter(x => NS.tricksFor(x).includes(id));
+    if (!t || !lvls.length) { main.innerHTML = `<button class="back" data-go="tricks">${IC.left} All tricks</button><div class="empty" style="margin-top:16px">There is no trick with that name.</div>`; return; }
+    const L = lvls.includes(lvArg) ? lvArg : lvls.includes(lv()) ? lv() : lvls[0]; const sheet = Math.max(1, parseInt(nArg, 10) || 1);
+    const base = [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ (sheet * 2654435761 >>> 0);
+    const probs = []; const seen = new Set();
+    for (let i = 0, k = 0; probs.length < 20 && k < 400; k++) {
+      const p = NS.problemForTrick(id, L, (base + k * 7919) >>> 0, null, probs.length < 10 ? 'warmup' : 'contest');
+      const sig = p.p.h; if (seen.has(sig)) continue; seen.add(sig); p.n = ++i; probs.push(p);
+    }
+    const title = NS.rich(t.title, true), lvShort = L === 'hs' ? 'HS' : 'MS';
+    const head = uilHead(`${lvShort} • Worksheet: ${title} • Sheet ${sheet}`, probs.length, false);
+    const key = uilKey(`Number Sense Answer Key ${lvShort} • Worksheet: ${title} • Sheet ${sheet}`);
+    main.innerHTML = `<div class="noprint"><button class="back" data-go="t" data-arg="${id}">${IC.left} ${NS.rich(t.title)}</button>
+      <header class="pagehead" style="margin-top:10px"><h1>Print a worksheet</h1><p class="lede">Twenty ${L === 'hs' ? 'high school' : 'middle school'} problems on ${NS.rich(t.title, true)}, laid out like a UIL test sheet on letter paper (warm-up first, contest level from problem 11), with the answer key on the second page.</p></header>
+      <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button><button class="btn ghost" data-go="ws" data-arg="${id}-${L}-${sheet + 1}">Another sheet</button>${lvls.length > 1 ? `<button class="btn ghost" data-go="ws" data-arg="${id}-${L === 'hs' ? 'ms' : 'hs'}-${sheet}">${L === 'hs' ? 'Middle' : 'High'} school version</button>` : ''}</div>
+      <p class="faint small">The answer key is the second page, so you can print page 1 alone. If the Print button does nothing, use your browser’s Print command (Ctrl+P, or ⌘P on a Mac).</p></div>
+      <div class="paper" id="paper"><section class="upage up1">${head}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>${key}</div>`;
+    state.printSpec = null; state.printProbs = probs; state.printFull = false;
     fitPaper();
   }
   // Each word and each piece of math becomes its own box, so the answer blank can take whatever is left of the

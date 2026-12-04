@@ -29,6 +29,18 @@ async def main():
             await pg.evaluate(f"document.title = {json.dumps(title)}")
             await pg.pdf(path=str(OUT / t['file']), format='Letter', prefer_css_page_size=True, print_background=True)
             print(t['file'], (OUT / t['file']).stat().st_size // 1024, 'KB')
+        # a worksheet for every trick at each level it is taught (sheet 1), listed by tools/site.js
+        WS = ROOT / 'docs' / 'worksheets'; WS.mkdir(parents=True, exist_ok=True)
+        for w in json.loads((ROOT / 'tools' / 'worksheets.json').read_text()):
+            await pg.evaluate("location.hash = 'home'"); await pg.wait_for_timeout(50)
+            await pg.evaluate(f"location.hash = 'ws-{w['id']}-{w['lv']}-1'")
+            await pg.wait_for_function("document.querySelector('#paper') && document.querySelector('#paper').dataset.fit")
+            await pg.wait_for_timeout(250)
+            if not await pg.evaluate("[...document.querySelectorAll('.upage')].every(p => NS._pageFits(p))"): raise SystemExit(f"worksheet {w['id']}: a page does not fit")
+            if not await pg.evaluate("[...document.querySelectorAll('.uhd .ua2, .ukh .ua2')].every(e => e.scrollWidth <= e.clientWidth + 1)"): raise SystemExit(f"worksheet {w['id']}: a header line runs over")
+            await pg.evaluate("document.title = 'Number Sense Worksheet: ' + document.querySelectorAll('.uhd .t14')[1].innerText")
+            await pg.pdf(path=str(WS / w['file']), format='Letter', prefer_css_page_size=True, print_background=True)
+        print('worksheets', len(list(WS.glob('*.pdf'))))
         await b.close()
 
 asyncio.run(main())

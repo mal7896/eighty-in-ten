@@ -136,14 +136,14 @@
   }
   function route() {
     const h = location.hash.slice(1) || 'home';
-    if ((!lv() && h !== 'display' && !h.startsWith('print-')) || h === 'level') { if (h !== 'level' && h !== 'home') state.afterLevel = h; return viewLevel(); }
+    if ((!lv() && h !== 'display' && !h.startsWith('print-') && !h.startsWith('ws-')) || h === 'level') { if (h !== 'level' && h !== 'home') state.afterLevel = h; return viewLevel(); }
     const [v, ...rest] = h.split('-'); const arg = rest.join('-');
     if (state.session && !state.session.done && v !== 'practice' && v !== 't') endSession(true);
     state.view = v;
     if (state.memo && v !== 'memorize') state.memo = null;
-    const views = { home: viewHome, tricks: viewTricks, t: () => viewLesson(arg), memorize: () => viewMemorize(arg), practice: viewPractice, test: viewTests, progress: viewProgress, print: () => viewPrint(arg), display: viewDisplay };
+    const views = { home: viewHome, tricks: viewTricks, t: () => viewLesson(arg), memorize: () => viewMemorize(arg), practice: viewPractice, test: viewTests, progress: viewProgress, ws: () => viewWorksheet(arg), print: () => viewPrint(arg), display: viewDisplay };
     (views[v] || viewHome)();
-    setNav(v === 't' ? 'tricks' : v === 'print' ? 'test' : v);
+    setNav(v === 't' || v === 'ws' ? 'tricks' : v === 'print' ? 'test' : v);
     { const aa = $('.aa'); if (aa) aa.setAttribute('aria-current', v === 'display' ? 'page' : 'false'); }
     if (!state.keepScroll) window.scrollTo(0, 0); state.keepScroll = false;
   }
@@ -241,6 +241,7 @@
           <section class="lsec"><h3>How</h3><ol class="how">${t.how.map(s => `<li><span>${NS.rich(s)}</span></li>`).join('')}</ol></section>
           <div class="card example" id="example"></div>
           <div class="grid2" style="gap:24px"><div class="note why"><b>Why it works</b>${NS.rich(t.why)}</div><div class="note watch"><b>Watch out</b>${NS.rich(t.watch)}</div></div>
+          <p class="small"><button class="btn link" data-go="ws" data-arg="${id}-${l}">Print a worksheet</button> <span class="faint">20 problems on this trick for paper practice, with an answer key</span></p>
           ${nextId ? `<p class="faint small">Next in the list: <button class="btn link" data-go="t" data-arg="${nextId}">${NS.rich(trickName(nextId))} →</button></p>` : ''}
         </article>
         <aside class="sticky"><div class="card" id="tryit"></div></aside>
@@ -672,7 +673,7 @@
       if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); focusQ(i + 1); }
       if (e.key === 'ArrowUp') { e.preventDefault(); focusQ(i - 1); }
     });
-    sheet.addEventListener('input', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.answers[i] = e.target.value; $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`; });
+    sheet.addEventListener('input', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.answers[i] = e.target.value; if (!T.at) T.at = []; if (e.target.value.trim()) T.at[i] = (Date.now() - T.start) / 1000; $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`; });
     sheet.addEventListener('focusin', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.cur = i; $$('.q.cur').forEach(x => x.classList.remove('cur')); $('#q' + i).classList.add('cur'); if (touch) { const d = $('.dock'); if (d) d.innerHTML = keypadHtml(T.probs[i], true); } });
     sheet.addEventListener('click', e => { const q = e.target.closest('.q'); if (q && !e.target.classList.contains('ans')) focusQ(+q.dataset.i); });
     focusQ(T.cur || 0, !T.cur);
@@ -716,6 +717,7 @@
         ${r.skipped ? `<p class="small" style="margin-top:14px">Skips cost as much as wrong answers. ${r.skipped} skip${r.skipped > 1 ? 's' : ''} took ${4 * r.skipped} points. If you can’t solve one, a guess is better than a blank.</p>` : ''}
         <p class="small muted" style="margin-top:14px">Test code <b class="mono" style="color:var(--ink)">${T.code}</b>. Share it and teammates get this same test. <button class="btn link small" data-act="copyCode">Copy</button>&ensp;<button class="btn link small" data-act="printCode">Print it</button></p>
         <div class="row" style="margin-top:12px"><button class="btn hi" data-act="testAgain">New test</button><button class="btn ghost" data-act="testMenu">Test options</button>${missTricks.length ? `<button class="btn ghost" data-act="drillMissed">Drill what I missed</button>` : ''}</div></div>
+      ${paceHtml(T)}
       ${missTricks.length ? `<div class="card"><h3 style="margin-bottom:10px">Review these tricks</h3><div class="row">${missTricks.map(id => `<button class="btn small ghost" data-go="t" data-arg="${id}">${NS.rich(trickName(id))}</button>`).join('')}</div></div>` : ''}
       <div><h2 style="margin-bottom:10px">Your sheet</h2><p class="muted small" style="margin-bottom:12px">Tap any problem you missed to see the shortcut.</p>
       <div>${pages(T.probs, (p, i) => { const m = r.marks[i]; const given = T.answers[i];
@@ -723,6 +725,38 @@
           <div class="keyline">${m === 'ok' ? `<span class="m" style="color:var(--ok)">${esc(given)}</span>` : `${given && given.trim() ? `<span class="m" style="color:var(--bad);text-decoration:line-through">${esc(given)}</span>` : m === 'skip' ? '<span style="color:var(--bad)">skipped</span>' : ''}<span>key:</span><span class="m">${R(NS.keyHtml(p.a), true)}</span>`}
           ${m !== 'ok' ? `<button class="btn link small" data-act="showWhy" data-i="${i}">Shortcut</button>` : ''}</div><div class="why" id="why${i}"></div></div>`; })}</div></div>
     </div>`;
+  }
+
+  // Pacing: where the student was at each moment, against the steady paces that reach half, three quarters and all
+  // of the test by the bell; how long each block of 20 took; and the problems that ate the most time.
+  function paceHtml(T) {
+    const at = T.at || []; const done = T.probs.map((_, i) => i).filter(i => at[i] != null && T.answers[i] && T.answers[i].trim()).sort((a, b) => at[a] - at[b]);
+    if (done.length < 3) return '';
+    const N = T.probs.length, dur = T.dur, end = T.timeUp ? dur : T.used;
+    const W = 480, Hh = 200, px = t => 30 + (t / dur) * (W - 66), py = n => Hh - 24 - (n / N) * (Hh - 40);
+    let reach = 0; const pts = [[0, 0]]; done.forEach(i => { pts.push([at[i], reach]); reach = Math.max(reach, i + 1); pts.push([at[i], reach]); }); pts.push([end, reach]);
+    const path = pts.map(([t, n], k) => `${k ? 'L' : 'M'}${px(t).toFixed(1)} ${py(n).toFixed(1)}`).join(' ');
+    const refs = [0.5, 0.75, 1].map(f => Math.round(N * f));
+    const reachAt = t => { let r = 0; done.forEach(i => { if (at[i] <= t) r = Math.max(r, i + 1); }); return r; };
+    const ticks = Array.from({ length: Math.floor(dur / 60) + 1 }, (_, m) => m * 60).filter(t => t <= dur && (dur <= 180 || t % 120 === 0));
+    const svg = `<svg class="pace" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Problem reached over time, with steady paces to problems ${refs.join(', ')}">
+      ${ticks.map(t => `<line x1="${px(t)}" x2="${px(t)}" y1="${py(0)}" y2="${py(N)}" class="g"/><text x="${px(t)}" y="${Hh - 6}" text-anchor="middle">${fmtTime(t)}</text>`).join('')}
+      ${[0, N / 2, N].map(n => `<text x="26" y="${py(n) + 4}" text-anchor="end">${n}</text>`).join('')}
+      ${refs.map(n => `<line x1="${px(0)}" y1="${py(0)}" x2="${px(dur)}" y2="${py(n)}" class="ref"/><text x="${px(dur) + 6}" y="${py(n) + 4}" class="rl">${n}</text>`).join('')}
+      <path d="${path}" class="you"/></svg>`;
+    const half = reachAt(dur / 2), lastAt = at[done[done.length - 1]], avg = lastAt / Math.max(1, reach);
+    const goal = refs.find(n => n > reach) || null;
+    const gaps = done.map((i, k) => [i, at[i] - (k ? at[done[k - 1]] : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(g => g[1] >= 8);
+    const blocks = N === 80 ? [0, 1, 2, 3].map(b => { const inB = done.filter(i => i >= b * 20 && i < b * 20 + 20); if (!inB.length) return null; const first = Math.min(...done.filter(i => i >= b * 20).map(i => at[i]).concat(Infinity)); const prevEnd = b ? Math.max(0, ...done.filter(i => i < b * 20).map(i => at[i])) : 0; const last = Math.max(...inB.map(i => at[i])); const top = Math.max(...inB) + 1; return [b, last - Math.min(prevEnd, first), top]; }).filter(Boolean) : [];
+    return `<div class="card"><h3 style="margin-bottom:4px">Pacing</h3>
+      <p class="small muted" style="margin-bottom:10px">Your line is the problem you had reached at each moment. The gray lines are steady paces that reach problems ${refs.join(', ')} by the bell.</p>
+      <div class="pacewrap">${svg}</div>
+      <ul class="pacefacts small">
+        <li>At ${fmtTime(dur / 2)} you were on problem ${half}${half ? '' : ' (nothing answered yet)'}. You averaged ${avg.toFixed(1)} seconds a problem.</li>
+        ${goal ? `<li>Reaching problem ${goal} takes ${(dur / goal).toFixed(1)} seconds a problem.</li>` : ''}
+        ${blocks.length ? `<li>Time per block: ${blocks.map(([b, t, top]) => `${top === b * 20 + 20 ? COLR[b + 1] : `${b * 20 + 1}–${top}`}, ${fmtTime(Math.round(t))}`).join('; ')}.</li>` : ''}
+        ${gaps.length ? `<li>Most time on: ${gaps.map(([i, g]) => `(${T.probs[i].n}) ${Math.round(g)}s`).join(', ')}. ${gaps.length > 1 ? 'Those' : 'That'} may be worth skipping past next time, or drilling.</li>` : ''}
+      </ul></div>`;
   }
 
   /* ---------- printable test: a contest-style sheet, answer key on its own page ---------- */
@@ -745,18 +779,12 @@
   }
   // an absolutely placed line of the header: x and y are the real sheet's text positions in points
   const at = (x, y, cls, html, extra = '') => `<div class="ua2 ${cls}" style="left:${(x - PG.left).toFixed(1)}pt;top:${(y - PG.top).toFixed(1)}pt;${extra}">${html}</div>`;
-  function viewPrint(code) {
-    const spec = NS.readTestCode(code || '');
-    // a printed test carries its own level, so any code prints, whatever level this browser is set to
-    if (!spec) { main.innerHTML = `<button class="back" data-go="test">${IC.left} Tests</button><div class="empty" style="margin-top:16px">That test code didn’t work. Codes look like HF-7K2M.</div>`; return; }
-    const probs = NS.buildTest(spec.lv, spec.seed, spec.cols, spec.diff); const full = spec.cols.length === 4;
-    const dn = NS.DIFFS[NS.diffIdx(spec.diff)].name; const tc = NS.testCode(spec.lv, spec.cols, spec.seed, spec.diff);
-    const lvShort = spec.lv === 'hs' ? 'HS' : 'MS';
-    const what = testPhrase(spec.lv, spec.cols, spec.diff);
-    const us = n => '_'.repeat(n);
-    const head = `<div class="uhd">
+  // the header of a UIL sheet: title, score boxes, contestant's number, directions. line2 names the test.
+  function uilHead(line2, n, full) {
+    const us = k => '_'.repeat(k);
+    return `<div class="uhd">
       ${at(70.5, 39.8, 't14 ctr', 'Number Sense Practice Test', 'width:516pt')}
-      ${at(70.5, 56.2, 't14 ctr', `${lvShort} • ${full ? '' : `Problems ${COLR[spec.cols[0]]} • `}${dn} • ${tc}`, 'width:516pt')}
+      ${at(70.5, 56.2, 't14 ctr', line2, 'width:516pt')}
       ${at(481, 76.3, 'a10', 'Final')}${at(510.4, 76.3, 'a10', us(6))}${at(553.4, 76.3, 'a10', us(6))}
       ${at(479.5, 94.2, 'a10', '2nd')}${at(511.3, 94.2, 'a10', us(6))}${at(555.1, 94.2, 'a10', us(6))}
       ${at(478.4, 112.2, 'a10', '1st')}${at(509.5, 112.2, 'a10', us(6))}${at(553.2, 112.2, 'a10', us(6))}
@@ -765,23 +793,61 @@
       ${at(45, 125.5, 't10b', 'Read directions carefully<br>before beginning test')}
       ${at(258.5, 125.5, 't10b ctr', 'DO NOT UNFOLD THIS SHEET<br>UNTIL TOLD TO BEGIN', 'width:146.7pt')}
       ${full ? at(45, 160.5, 'udir', ['<b>Directions:</b>  Do not turn this page until the person conducting this test gives the signal to begin. This is a ten-minute test. There are', '80 problems. Solve accurately and quickly as many as you can in the order in which they appear. ALL PROBLEMS ARE TO BE', 'SOLVED MENTALLY. Make no calculations with paper and pencil. Write only the answer in the space provided at the end of', 'each problem. Problems marked with a ( * ) require approximate integral answers; any answer to a starred problem that is within', 'five percent of the exact answer will be scored correct; all other problems require exact answers.'].map((t, k, a) => `<span class="${k < a.length - 1 ? 'jl' : 'jlast'}">${t}</span>`).join(''), 'width:530.5pt')
-        : at(45, 160.5, 'udir', `<b>Directions:</b> Do not turn this page until the person conducting this test gives the signal to begin. This is a two-and-a-half-minute test. There are ${probs.length} problems. Solve accurately and quickly as many as you can in the order in which they appear. ALL PROBLEMS ARE TO BE SOLVED MENTALLY. Make no calculations with paper and pencil. Write only the answer in the space provided at the end of each problem. Problems marked with a ( * ) require approximate integral answers; any answer to a starred problem that is within five percent of the exact answer will be scored correct; all other problems require exact answers.`, 'width:530.5pt')}
+        : at(45, 160.5, 'udir', `<b>Directions:</b> Do not turn this page until the person conducting this test gives the signal to begin. This is a two-and-a-half-minute test. There are ${n} problems. Solve accurately and quickly as many as you can in the order in which they appear. ALL PROBLEMS ARE TO BE SOLVED MENTALLY. Make no calculations with paper and pencil. Write only the answer in the space provided at the end of each problem. Problems marked with a ( * ) require approximate integral answers; any answer to a starred problem that is within five percent of the exact answer will be scored correct; all other problems require exact answers.`, 'width:530.5pt')}
       ${at(45, 229.6, 'a9b', 'The person conducting this contest should explain these directions to the contestants.')}
       ${at(70.5, 250.6, 'a9b ctr', 'STOP -- WAIT FOR SIGNAL!', 'width:516pt')}
     </div>`;
-    const pages = (full ? [0, 1] : [0]).map(i => `<section class="upage up${i + 1}">${i === 0 ? head : ''}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>`);
-    const key = `<section class="upage ukey"><div class="ukh">
+  }
+  // the answer key's header, as on the real key
+  function uilKey(line2) {
+    return `<section class="upage ukey"><div class="ukh">
       ${at(36, 39, 't11b', 'DO NOT DISTRIBUTE TO STUDENTS BEFORE OR DURING THE CONTEST')}
-      ${at(36, 64.1, 't12b', `Number Sense Answer Key ${lvShort} • ${dn} • ${tc}`)}
+      ${at(36, 64.1, 't12b', line2)}
       ${at(36, 76.5, 't10b', '*number) x — y means an integer between x and y inclusive')}
       ${at(36, 87.2, 't10b', `NOTE: If an answer is of the type like ${R('\u0001\\tfrac23\u0002')} it cannot be written as a repeating decimal`)}
     </div><div class="ukcols"></div></section>`;
+  }
+  function viewPrint(code) {
+    const spec = NS.readTestCode(code || '');
+    // a printed test carries its own level, so any code prints, whatever level this browser is set to
+    if (!spec) { main.innerHTML = `<button class="back" data-go="test">${IC.left} Tests</button><div class="empty" style="margin-top:16px">That test code didn’t work. Codes look like HF-7K2M.</div>`; return; }
+    const probs = NS.buildTest(spec.lv, spec.seed, spec.cols, spec.diff); const full = spec.cols.length === 4;
+    const dn = NS.DIFFS[NS.diffIdx(spec.diff)].name; const tc = NS.testCode(spec.lv, spec.cols, spec.seed, spec.diff);
+    const lvShort = spec.lv === 'hs' ? 'HS' : 'MS';
+    const what = testPhrase(spec.lv, spec.cols, spec.diff);
+    const head = uilHead(`${lvShort} • ${full ? '' : `Problems ${COLR[spec.cols[0]]} • `}${dn} • ${tc}`, probs.length, full);
+    const pages = (full ? [0, 1] : [0]).map(i => `<section class="upage up${i + 1}">${i === 0 ? head : ''}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>`);
+    const key = uilKey(`Number Sense Answer Key ${lvShort} • ${dn} • ${tc}`);
     main.innerHTML = `<div class="noprint"><button class="back" data-go="test">${IC.left} Tests</button>
       <header class="pagehead" style="margin-top:10px"><h1>Print a test</h1><p class="lede">${what[0].toUpperCase() + what.slice(1)}, laid out like a UIL test sheet on letter paper, with the answer key on the last page. Students can also take this test on the site with code <b class="mono">${tc}</b>.</p></header>
       <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button><button class="btn ghost" data-act="printNew">A different test</button></div>
       <p class="faint small" id="printmsg">Print double-sided so it matches a real test sheet. The answer key is the last page, so you can keep it back. In the print window, open <b>More settings</b> and check that Margins is <b>Default</b>, Scale is <b>Default</b>, and <b>Headers and footers</b> is off. If the Print button does nothing, use your browser’s Print command (Ctrl+P, or ⌘P on a Mac).</p></div>
       <div class="paper" id="paper">${pages.join('')}${key}</div>`;
     state.printSpec = spec; state.printProbs = probs; state.printFull = full;
+    fitPaper();
+  }
+  // A worksheet: 20 problems on one trick on a UIL sheet, exactly as a 20-problem test prints (1–10 warm-up,
+  // 11–20 at contest level), with the answer key on the second page. Route: ws-<trick>-<level>-<sheet>.
+  function viewWorksheet(arg) {
+    const [id, lvArg, nArg] = String(arg || '').split('-'); const t = NS.TRICKS[id];
+    const lvls = ['ms', 'hs'].filter(x => NS.tricksFor(x).includes(id));
+    if (!t || !lvls.length) { main.innerHTML = `<button class="back" data-go="tricks">${IC.left} All tricks</button><div class="empty" style="margin-top:16px">There is no trick with that name.</div>`; return; }
+    const L = lvls.includes(lvArg) ? lvArg : lvls.includes(lv()) ? lv() : lvls[0]; const sheet = Math.max(1, parseInt(nArg, 10) || 1);
+    const base = [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ (sheet * 2654435761 >>> 0);
+    const probs = []; const seen = new Set();
+    for (let i = 0, k = 0; probs.length < 20 && k < 400; k++) {
+      const p = NS.problemForTrick(id, L, (base + k * 7919) >>> 0, null, probs.length < 10 ? 'warmup' : 'contest');
+      const sig = p.p.h; if (seen.has(sig)) continue; seen.add(sig); p.n = ++i; probs.push(p);
+    }
+    const title = NS.rich(t.title, true), lvShort = L === 'hs' ? 'HS' : 'MS';
+    const head = uilHead(`${lvShort} • Worksheet: ${title} • Sheet ${sheet}`, probs.length, false);
+    const key = uilKey(`Number Sense Answer Key ${lvShort} • Worksheet: ${title} • Sheet ${sheet}`);
+    main.innerHTML = `<div class="noprint"><button class="back" data-go="t" data-arg="${id}">${IC.left} ${NS.rich(t.title)}</button>
+      <header class="pagehead" style="margin-top:10px"><h1>Print a worksheet</h1><p class="lede">Twenty ${L === 'hs' ? 'high school' : 'middle school'} problems on ${NS.rich(t.title, true)}, laid out like a UIL test sheet on letter paper (warm-up first, contest level from problem 11), with the answer key on the second page.</p></header>
+      <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button><button class="btn ghost" data-go="ws" data-arg="${id}-${L}-${sheet + 1}">Another sheet</button>${lvls.length > 1 ? `<button class="btn ghost" data-go="ws" data-arg="${id}-${L === 'hs' ? 'ms' : 'hs'}-${sheet}">${L === 'hs' ? 'Middle' : 'High'} school version</button>` : ''}</div>
+      <p class="faint small">The answer key is the second page, so you can print page 1 alone. If the Print button does nothing, use your browser’s Print command (Ctrl+P, or ⌘P on a Mac).</p></div>
+      <div class="paper" id="paper"><section class="upage up1">${head}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>${key}</div>`;
+    state.printSpec = null; state.printProbs = probs; state.printFull = false;
     fitPaper();
   }
   // Each word and each piece of math becomes its own box, so the answer blank can take whatever is left of the

@@ -36,6 +36,23 @@ module.exports = function (NS) {
       if (p.kd === 'proper') return properSum(p.n);
       const s = properSum(p.n); return s > p.n ? 'abundant' : s < p.n ? 'deficient' : 'perfect';
     },
+    triIneq: p => { const ok = []; for (let x = 1; x < 200; x++) if (p.a + p.b > x && p.a + x > p.b && p.b + x > p.a) ok.push(x); return { least: ok[0], greatest: ok[ok.length - 1], count: ok.length }[p.kd]; },
+    calendar: p => {
+      const d = (m, dd) => Date.UTC(p.y, m, dd) / 864e5;
+      if (p.kd === 'primeDays') { const n = d(p.m + 1, 1) - d(p.m, 1); let c = 0; for (let k = 2; k <= n; k++) { let pr = true; for (let j = 2; j < k; j++) if (k % j === 0) pr = false; if (pr) c++; } return c; }
+      if (p.kd === 'units') return (d(p.m + 1, 1) - d(p.m, 1)) * 24 * (p.u === 'minutes' ? 60 : 1);
+      const start = d(p.m1, p.d1) + (p.from === 'end' ? 1 : 0), stop = d(p.m2, p.d2) + (p.to === 'end' ? 1 : 0); return stop - start;
+    },
+    geoMiddle: p => p.kd === 'prod' ? p.mid * p.mid : Math.sqrt(p.a * p.b),
+    probSet: p => {
+      if (p.kd === 'dice') return q(1, 6 ** (p.k - 1));
+      const pr = n => { if (n < 2) return false; for (let d = 2; d < n; d++) if (n % d === 0) return false; return true; };
+      const f = [pr, n => n > 1 && !pr(n), n => n % 2 === 0, n => Math.sqrt(n) % 1 === 0, n => n % 3 === 0][p.pi];
+      return q(p.set.filter(f).length, p.set.length);
+    },
+    factorConst: p => p.m * p.n * p.qq * p.p,
+    linesPoints: p => { let c = 0; const k = p.kd === 'tri' ? 3 : 2; for (let a = 0; a < 1 << p.n; a++) { let b = 0; for (let t = a; t; t >>= 1) b += t & 1; if (b === k) c++; } return c; },
+    meanPrimes: p => { const P = []; for (let n = 2; P.length < p.k; n++) { let pr = true; for (let d = 2; d < n; d++) if (n % d === 0) pr = false; if (pr) P.push(n); } return q(P.reduce((s, n) => s + n, 0), p.k); },
     scaleArea: p => {
       if (p.kd === 'pct' || p.kd === 'cube') { const f = 1 + (p.up ? p.p : -p.p) / 100; return Math.round(Math.abs(f ** p.e - 1) * 100 * 1e6) / 1e6; }
       if (p.kd === 'circle') { const A = c => Math.PI * (c / 2) ** 2; return Math.round(Math.abs(A(p.c2) - A(p.c1)) / Math.PI * 1e6) / 1e6; }

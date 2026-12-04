@@ -20,7 +20,7 @@ A study site for TMSCA and UIL Number Sense, middle school and high school: less
 
 ```sh
 python3 build.py          # writes docs/ and dist/
-python3 tools/pdfs.py     # only when generators change or tests.json does: reprints the PDF practice tests
+python3 tools/pdfs.py     # only when generators change: reprints the PDF practice tests and worksheets
 ```
 
 The printable tests are fixed test codes (`tools/tests.json`), so a PDF and the same code entered in the app give the same test. If a generator changes, run `tools/pdfs.py` and then `build.py` again so the two still match.

@@ -34,6 +34,7 @@ cd vendor && npm install && cd ..
 node test/verify.js       # checks thousands of generated problems against independent answers
 node test/latex.js        # every prompt, step and lesson renders
 node test/memo.js
+node test/goal.js         # goal plan: score math, best blocks, points ranking
 node test/transfer.js
 node test/difficulty.js   # difficulty levels: ordering, variety, and match to real tests (test/real_profile.json)
 python3 test/e2e.py       # browser run-through (needs Playwright + Chrome)

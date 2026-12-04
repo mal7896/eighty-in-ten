@@ -137,6 +137,41 @@
   };
 
   /* official-style scoring: through the last attempted problem, +5 right, −4 wrong or skipped */
+  // How often each trick shows up at each problem number, from a sample of tests (worked out once per level).
+  NS.trickFreq = (() => { const cache = {}; return lv => cache[lv] || (cache[lv] = (() => {
+    const N = 60, f = Array.from({ length: 80 }, () => ({}));
+    for (let k = 0; k < N; k++) NS.buildTest(lv, (0x5eed + k * 7919) >>> 0).forEach((p, i) => { f[i][p.trick] = (f[i][p.trick] || 0) + 1 / N; });
+    return f;
+  })()); })();
+  // A goal score: where the student stands (last three full tests), the reach and accuracy that would get there,
+  // what the student's own best blocks of 20 add up to in ten minutes, and the tricks worth the most points.
+  // Score ≈ reach × (9 × accuracy − 4): +5 for each right answer and −4 for each wrong or skipped one up to the last tried.
+  NS.goalPlan = function (lv, goal) {
+    const Lv = NS.store.data.levels[lv]; const all = Lv.tests.filter(t => t.kind === 'full'); const fulls = all.slice(-3);
+    if (!fulls.length || !goal) return null;
+    const avg = k => fulls.reduce((s, t) => s + t[k], 0) / fulls.length;
+    const score = avg('score'), reach = avg('last'); const tried = fulls.reduce((s, t) => s + t.correct + t.wrong + t.skipped, 0);
+    const acc = tried ? fulls.reduce((s, t) => s + t.correct, 0) / tried : 0;
+    const reachFor = a => (9 * a - 4 > 0 ? Math.ceil(goal / (9 * a - 4)) : Infinity);
+    const options = [1, 0.95, 0.9, 0.85, 0.8].map(a => ({ a, reach: reachFor(a) })).filter(o => o.reach <= 80);
+    const needReach = reachFor(acc), needAcc = reach >= 1 ? (goal / Math.round(reach) + 4) / 9 : Infinity;
+    // the student's fastest block of each 20 (seconds a problem), from blocks they finished or nearly finished
+    const best = [0, 1, 2, 3].map(b => { const ps = all.slice(-10).map(t => t.bt && t.bt[b]).filter(x => x && x[1] >= 8).map(x => x[0] / x[1]); return ps.length ? Math.min(...ps) : null; });
+    let tt = 0, paceReach = 0, known = null;
+    for (let b = 0; b < 4; b++) { const pace = best[b] || known; if (!pace) break; known = pace; if (tt + pace * 20 <= 600) { tt += pace * 20; paceReach += 20; } else { paceReach += Math.floor((600 - tt) / pace); break; } }
+    // points each trick is worth: how often it appears in the part of the test that matters × how often it's missed × 9
+    const W = Math.min(80, Math.max(Math.round(reach), Number.isFinite(needReach) ? needReach : 80));
+    const freq = NS.trickFreq(lv); const E = {}; for (let i = 0; i < W; i++) for (const [id, v] of Object.entries(freq[i])) E[id] = (E[id] || 0) + v;
+    const tm = {}; all.slice(-10).forEach(t => { if (!t.m || !t.code) return; const sp = NS.readTestCode(t.code); if (!sp || sp.lv !== lv) return;
+      NS.buildTest(sp.lv, sp.seed, sp.cols, sp.diff).forEach((p, i) => { const c = t.m[i]; if (!c || c === '-') return; const r = tm[p.trick] || (tm[p.trick] = [0, 0]); r[0]++; if (c !== 'o') r[1]++; }); });
+    const list = Object.keys(E).map(id => {
+      const tr = Lv.tricks[id]; const att = tr ? tr.att.slice(-12) : []; const pn = att.length, pm = att.filter(a => !a[0]).length;
+      const [tn, tmiss] = tm[id] || [0, 0]; const miss = (tmiss + pm + 1) / (tn + pn + 2);
+      return { id, pts: 9 * E[id] * miss, miss, seen: tn + pn };
+    }).sort((a, b) => b.pts - a.pts).filter(x => x.pts >= 0.5).slice(0, 5);
+    return { goal, score, reach, acc, n: fulls.length, options, needReach, needAcc, best, paceReach, list };
+  };
+
   NS.scoreTest = function (probs, answers) {
     let last = -1; answers.forEach((a, i) => { if (a && String(a).trim() !== '') last = i; });
     let correct = 0, wrong = 0, skipped = 0; const marks = [];
@@ -231,13 +266,14 @@
     for (const lv of ['ms', 'hs']) {
       const L = obj(d.levels[lv]); const tricks = {};
       for (const [id, t] of Object.entries(obj(L.tricks))) { if (!NS.TRICKS[id]) continue; const tt = obj(t); tricks[id] = { att: (Array.isArray(tt.att) ? tt.att : []).map(att).filter(Boolean).slice(-30), n: num(tt.n), ok: num(tt.ok), lesson: !!tt.lesson }; }
-      const tests = (Array.isArray(L.tests) ? L.tests : []).filter(t => t && typeof t === 'object').map(t => ({ t: num(t.t), kind: t.kind === 'col' ? 'col' : 'full', col: num(t.col) || 1, score: num(t.score), correct: num(t.correct), wrong: num(t.wrong), skipped: num(t.skipped), last: num(t.last), ...(typeof t.code === 'string' && NS.readTestCode(t.code) ? { code: t.code } : {}) })).slice(-200);
+      const tests = (Array.isArray(L.tests) ? L.tests : []).filter(t => t && typeof t === 'object').map(t => ({ t: num(t.t), kind: t.kind === 'col' ? 'col' : 'full', col: num(t.col) || 1, score: num(t.score), correct: num(t.correct), wrong: num(t.wrong), skipped: num(t.skipped), last: num(t.last), ...(typeof t.code === 'string' && NS.readTestCode(t.code) ? { code: t.code } : {}), ...(typeof t.m === 'string' && /^[oxs-]{1,80}$/.test(t.m) ? { m: t.m } : {}), ...(Array.isArray(t.bt) && t.bt.length <= 4 && t.bt.every(b => Array.isArray(b) && b.length === 2) ? { bt: t.bt.map(b => [Math.round(num(b[0])), Math.round(num(b[1]))]) } : {}) })).slice(-200);
       const days = {}; for (const [k, v] of Object.entries(obj(L.days))) if (/^\d{4}-\d\d-\d\d$/.test(k)) days[k] = num(v);
       const misses = (Array.isArray(L.misses) ? L.misses : []).filter(m => m && NS.GBY[m.g] && typeof m.s === 'number').map(m => ({ g: m.g, s: m.s, t: num(m.t), ...(dids.includes(m.d) && m.d !== 'contest' ? { d: m.d } : {}), ...([1, 2, 3, 4].includes(m.at) ? { at: m.at } : {}) })).slice(-60);
       const memo = {}; for (const [k, v] of Object.entries(obj(L.memo))) if (Array.isArray(v) && /^[a-z]{2}[\w.]*$/.test(k)) memo[k] = v.map(pair).filter(Boolean).slice(-6);
       const b = obj(L.best); const best = {}; if (num(b.hc) > 0) best.hc = Math.round(num(b.hc));
       const ar = {}; for (const [k, v] of Object.entries(obj(b.ar))) if (/^[+\-x\/]{1,4}:[\d,-]{1,60}:\d{2,3}$/.test(k) && num(v) > 0) ar[k] = Math.round(num(v)); if (Object.keys(ar).length) best.ar = ar;
-      out.levels[lv] = { tricks, tests, days, misses, memo, ...(Object.keys(best).length ? { best } : {}) };
+      const goal = Math.round(num(L.goal));
+      out.levels[lv] = { tricks, tests, days, misses, memo, ...(Object.keys(best).length ? { best } : {}), ...(goal >= 20 && goal <= 400 ? { goal } : {}) };
     }
     return out;
   };

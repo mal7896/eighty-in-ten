@@ -101,6 +101,11 @@
   let activeInput = null;
   document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('ans')) activeInput = e.target; });
   document.addEventListener('pointerdown', e => { if (e.target.closest('.keypad')) e.preventDefault(); }); // keep focus in the input
+  // the goal's own number: 20 to 400, set when the box loses focus or Enter is pressed
+  document.addEventListener('change', e => {
+    if (e.target.id !== 'goalin') return; const g = Math.round(+e.target.value);
+    if (g >= 20 && g <= 400) { L().goal = g; S.save(); $('#goal').innerHTML = goalHtml(lv(), false); fillGoal(); } else if (e.target.value.trim()) { e.target.value = ''; toast('A goal is a score from 20 to 400.'); }
+  });
   document.addEventListener('click', e => {
     const k = e.target.closest('[data-key]'); if (!k) return;
     const inp = activeInput && document.body.contains(activeInput) ? activeInput : $('.ans:not([disabled])'); if (!inp) return;
@@ -123,7 +128,7 @@
   }
   function confirmBar(msg, yes, onYes) {
     const old = $('#confirmbar'); if (old) old.remove();
-    const d = document.createElement('div'); d.id = 'confirmbar'; d.className = 'confirm'; d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);z-index:70;box-shadow:var(--shadow);max-width:calc(100% - 32px)';
+    const d = document.createElement('div'); d.id = 'confirmbar'; d.className = 'confirm'; d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 70px);z-index:70;max-width:calc(100% - 32px)';
     d.innerHTML = `<b>${esc(msg)}</b><button class="btn small" data-c="y">${esc(yes)}</button><button class="btn small ghost" data-c="n">Keep going</button>`;
     d.addEventListener('click', e => { const c = e.target.closest('[data-c]'); if (!c) return; d.remove(); if (c.dataset.c === 'y') onYes(); });
     document.body.appendChild(d); $('[data-c="n"]', d).focus();
@@ -143,6 +148,7 @@
   function route() {
     const h = location.hash.slice(1) || 'home';
     if ((!lv() && h !== 'display' && !h.startsWith('print-') && !h.startsWith('ws-')) || h === 'level') { if (h !== 'level' && h !== 'home') state.afterLevel = h; return viewLevel(); }
+    { const cb = $('#confirmbar'); if (cb) cb.remove(); } // a question about the last page doesn't follow you to the next
     const [v, ...rest] = h.split('-'); const arg = rest.join('-');
     if (state.session && !state.session.done && v !== 'practice' && v !== 't') endSession(true);
     state.view = v;
@@ -184,7 +190,7 @@
     const facts = [today ? `${today} problem${today === 1 ? '' : 's'} today` : 'Nothing yet today', streak > 1 ? `${streak}-day streak` : '', best !== null ? `best full test ${best}` : ''].filter(Boolean).join(', ');
     const misses = L().misses.filter(m => NS.GBY[m.g]).length;
     main.innerHTML = `
-      <div class="hello"><h1>Today</h1><p class="muted">${facts}</p>${iosTipDue() && (today || L().tests.length || Object.keys(L().tricks).length) ? `<p class="iostip small" id="iostip">${IOS_TIP} <button class="btn link small" data-act="iosTipOff">Got it</button></p>` : ''}</div>
+      <div class="hello"><h1>Today</h1><p class="muted">${facts}</p>${L().goal && fulls.length ? `<p class="small faint" style="margin-top:4px">Full tests lately: ${Math.round(fulls.slice(-3).reduce((a, t) => a + t.score, 0) / Math.min(3, fulls.length))} on average. <button class="btn link small" data-go="progress">Plan for ${L().goal} →</button></p>` : ''}${iosTipDue() && (today || L().tests.length || Object.keys(L().tricks).length) ? `<p class="iostip small" id="iostip">${IOS_TIP} <button class="btn link small" data-act="iosTipOff">Got it</button></p>` : ''}</div>
       <div class="card next">
         <div class="l"><p class="eyebrow">${nextDone ? 'Keep working on' : 'Up next'} (problems ${COLR[NS.trickCol(next, l)]})</p><h2>${NS.rich(nt.title)}</h2><p class="muted">${NS.rich(nt.s)}</p>
           <div class="row" style="margin-top:6px"><button class="btn" data-go="t" data-arg="${next}">${nextDone ? 'Review the lesson' : 'Learn it'}</button><button class="btn ghost" data-act="drillTrick" data-id="${next}">Practice it</button></div></div>
@@ -695,13 +701,13 @@
     if (!noScroll) { const r = inp.closest('.q').getBoundingClientRect(); const topSafe = 140, botSafe = touch ? 340 : 40; if (r.top < topSafe || r.bottom > innerHeight - botSafe) window.scrollBy({ top: r.top - Math.max(topSafe, (innerHeight - botSafe) / 2 - 40), behavior: NS.reduceMotion() ? 'auto' : 'smooth' }); }
   }
   function gradeTest(timeUp) {
-    const T = state.test; if (!T || T.done) return; clearInterval(state.testTimer); T.done = true; T.timeUp = timeUp; T.used = Math.min(T.dur, (Date.now() - T.start) / 1000);
+    const T = state.test; if (!T || T.done) return; clearInterval(state.testTimer); T.done = true; { const cb = $('#confirmbar'); if (cb) cb.remove(); } // time ran out while asking T.timeUp = timeUp; T.used = Math.min(T.dur, (Date.now() - T.start) / 1000);
     const d = $('.dock'); if (d) d.remove(); main.style.paddingBottom = '';
     T.res = NS.scoreTest(T.probs, T.answers);
     // record per-trick results (untimed) for everything up to the last attempted
     const tdi = NS.diffIdx(T.diff);
     T.probs.forEach((p, i) => { const m = T.res.marks[i]; if (m === 'ok' || m === 'bad') { const t = S.trick(p.trick); t.att.push(tdi === 1 ? [m === 'ok' ? 1 : 0, -1] : [m === 'ok' ? 1 : 0, -1, tdi]); if (t.att.length > 30) t.att.shift(); t.n++; if (m === 'ok') t.ok++; if (m === 'bad') { L().misses.push({ g: p.gid, s: p.seed, t: Date.now(), ...(tdi === 1 ? {} : { d: T.diff }), at: p.at }); if (L().misses.length > 60) L().misses.shift(); } } });
-    L().tests.push({ t: Date.now(), kind: T.cols.length === 4 ? 'full' : 'col', col: T.cols[0], code: T.code, score: T.res.score, correct: T.res.correct, wrong: T.res.wrong, skipped: T.res.skipped, last: T.res.last });
+    const bts = blockTimes(T); L().tests.push({ t: Date.now(), kind: T.cols.length === 4 ? 'full' : 'col', col: T.cols[0], code: T.code, score: T.res.score, correct: T.res.correct, wrong: T.res.wrong, skipped: T.res.skipped, last: T.res.last, m: T.res.marks.map(x => ({ ok: 'o', bad: 'x', skip: 's' })[x] || '-').join(''), ...(bts.length ? { bt: [0, 1, 2, 3].map(b => { const x = bts.find(y => y[0] === b); return x ? [Math.round(x[1]), x[3]] : [0, 0]; }) } : {}) });
     const day = NS.today(); L().days[day] = (L().days[day] || 0) + 1; S.save();
     window.scrollTo(0, 0); renderResults();
   }
@@ -733,6 +739,14 @@
     </div>`;
   }
 
+  // time spent on each block of 20 in a full test: [block, seconds, last problem reached in it, answers in it]
+  function blockTimes(T, done) {
+    const at = T.at || []; if (T.probs.length !== 80) return [];
+    done = done || T.probs.map((_, i) => i).filter(i => at[i] != null && T.answers[i] && T.answers[i].trim());
+    return [0, 1, 2, 3].map(b => { const inB = done.filter(i => i >= b * 20 && i < b * 20 + 20); if (!inB.length) return null;
+      const prevEnd = b ? Math.max(0, ...done.filter(i => i < b * 20).map(i => at[i])) : 0; const last = Math.max(...inB.map(i => at[i]));
+      return [b, last - prevEnd, Math.max(...inB) + 1, inB.length]; }).filter(Boolean);
+  }
   // Pacing: where the student was at each moment, against the steady paces that reach half, three quarters and all
   // of the test by the bell; how long each block of 20 took; and the problems that ate the most time.
   function paceHtml(T) {
@@ -753,7 +767,7 @@
     const half = reachAt(dur / 2), lastAt = at[done[done.length - 1]], avg = lastAt / Math.max(1, reach);
     const goal = refs.find(n => n > reach) || null;
     const gaps = done.map((i, k) => [i, at[i] - (k ? at[done[k - 1]] : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(g => g[1] >= 8);
-    const blocks = N === 80 ? [0, 1, 2, 3].map(b => { const inB = done.filter(i => i >= b * 20 && i < b * 20 + 20); if (!inB.length) return null; const first = Math.min(...done.filter(i => i >= b * 20).map(i => at[i]).concat(Infinity)); const prevEnd = b ? Math.max(0, ...done.filter(i => i < b * 20).map(i => at[i])) : 0; const last = Math.max(...inB.map(i => at[i])); const top = Math.max(...inB) + 1; return [b, last - Math.min(prevEnd, first), top]; }).filter(Boolean) : [];
+    const blocks = blockTimes(T, done);
     return `<div class="card"><h3 style="margin-bottom:4px">Pacing</h3>
       <p class="small muted" style="margin-bottom:10px">Your line is the problem you had reached at each moment. The gray lines are steady paces that reach problems ${refs.join(', ')} by the bell.</p>
       <div class="pacewrap">${svg}</div>
@@ -975,6 +989,32 @@
       <path class="area" d="${area}"/><path class="ln" d="${line}"/>${vals.map((v, i) => `<circle class="pt${i === n - 1 ? ' last' : ''}" cx="${x(i)}" cy="${y(v)}" r="${i === n - 1 ? 5 : 3.5}"/>`).join('')}
       <text x="${x(n - 1)}" y="${Math.max(12, y(vals[n - 1]) - 10)}" text-anchor="end" style="fill:var(--ink);font-weight:700">${vals[n - 1]}</text></svg>`;
   }
+  // Goal score: a target the student picks, the reach and accuracy that would get there, what their own best
+  // blocks add up to, and the tricks worth the most points. The plan needs a little computing, so it fills in
+  // just after the page draws.
+  function goalHtml(l, withPlan) {
+    const goal = L().goal; const presets = [150, 200, 250, 300, 350];
+    const pick = `<div class="row" style="gap:10px;align-items:center"><div class="seg" role="group" aria-label="Goal score">${presets.map(g => `<button data-act="setGoal" data-g="${g}" aria-pressed="${goal === g}">${g}</button>`).join('')}</div><label class="small faint row" style="gap:6px">Other <input class="field rin" id="goalin" inputmode="numeric" value="${goal && !presets.includes(goal) ? goal : ''}" aria-label="Your own goal score"></label></div>`;
+    const head = `<div class="sect-h"><h2>Goal</h2>${goal ? `<button class="btn link small" data-act="clearGoal">Clear</button>` : ''}</div>`;
+    if (!goal) return `${head}<p class="muted" style="max-width:62ch;margin-bottom:12px">Pick a score to aim for on a full test. The plan below it uses your last three full tests.</p>${pick}`;
+    const fulls = L().tests.filter(t => t.kind === 'full');
+    if (!fulls.length) return `${head}${pick}<p class="muted" style="margin-top:14px">Take a full test to see your plan for ${goal}. <button class="btn link" data-go="test">Tests →</button></p>`;
+    if (!withPlan) return `${head}${pick}<p class="faint small" style="margin-top:14px">Working out your plan…</p>`;
+    const P = NS.goalPlan(l, goal); const pct = x => `${Math.round(x * 100)}%`; const R = Math.round(P.reach);
+    const ahead = P.score >= goal;
+    const ways = ahead ? `<p style="margin-top:12px">You’re averaging above ${goal}. Time to raise the goal?</p>` : `<ul class="goalways">
+        <li>${Number.isFinite(P.needReach) && P.needReach <= 80 ? `At your accuracy (${pct(P.acc)}), reaching problem <b>${P.needReach}</b> gets you there.` : `At ${pct(P.acc)} right, even reaching problem 80 falls short. Accuracy has to come up first.`}</li>
+        <li>${P.needAcc <= 1 ? `At your reach (problem ${R}), you’d need <b>${pct(Math.ceil(P.needAcc * 100) / 100)}</b> right.` : `From problem ${R}, even a perfect sheet falls short. You’ll need to get further.`}</li></ul>
+      ${P.options.length ? `<table class="t goalt"><thead><tr><th>Right</th>${P.options.map(o => `<th>${pct(o.a)}</th>`).join('')}</tr></thead><tbody><tr><td class="faint">Reach</td>${P.options.map(o => `<td>${o.reach}</td>`).join('')}</tr></tbody></table>` : ''}`;
+    const blocks = P.best.map((v, b) => (v ? `${COLR[b + 1]} at ${v.toFixed(1)} s` : null)).filter(Boolean);
+    const want = Number.isFinite(P.needReach) && P.needReach <= 80 ? P.needReach : null;
+    const pace = blocks.length ? `<p class="small muted" style="margin-top:12px">Your fastest blocks: ${blocks.join(', ')} a problem. At those paces you’d reach problem ${P.paceReach} in ten minutes${want ? (P.paceReach >= want ? `, enough for ${goal} at your accuracy.` : `, short of the ${want} you need. Reaching ${want} in ten minutes takes about ${(600 / want).toFixed(1)} seconds a problem on average.`) : '.'}</p>` : '';
+    const list = P.list.length ? `<h3 style="margin:18px 0 8px">Worth the most points</h3><ol class="goallist">${P.list.map(x => `<li><button class="btn link" data-go="t" data-arg="${x.id}">${NS.rich(trickName(x.id))}</button> <span class="faint small">about +${Math.max(1, Math.round(x.pts))} a test${x.seen < 3 ? ', not practiced much yet' : ''}</span></li>`).join('')}</ol>
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="goalDrill">Practice these</button></div>
+      <p class="faint small" style="margin-top:10px">Points come from how often a trick shows up in the part of the test you reach, how often you miss it on tests and in practice, and the 9 points a miss costs (+5 you didn’t get, −4 taken off).</p>` : '';
+    return `${head}${pick}<p style="margin-top:14px">Your last ${P.n === 1 ? 'full test' : `${P.n} full tests`} averaged <b>${Math.round(P.score)}</b>. You reach problem ${R} and get ${pct(P.acc)} right.</p>${ways}${pace}${list}`;
+  }
+  function fillGoal() { const el = $('#goal'); if (el && L().goal && L().tests.some(t => t.kind === 'full')) setTimeout(() => { const g = $('#goal'); if (g) g.innerHTML = goalHtml(lv(), true); }, 30); }
   function viewProgress() {
     const l = lv(); const ids = NS.tricksFor(l); const tricks = L().tricks;
     const total = Object.values(tricks).reduce((s, t) => s + t.n, 0); const ok = Object.values(tricks).reduce((s, t) => s + t.ok, 0);
@@ -982,6 +1022,7 @@
     const rows = ids.filter(id => tricks[id] && tricks[id].n).map(id => ({ id, st: NS.trickStatus(id, l), t: tricks[id] }));
     main.innerHTML = `<header class="pagehead"><p class="eyebrow">${LV[l]}</p><h1>Progress</h1></header>
       <div class="stats4"><div><b>${total}</b><span>problems answered</span></div><div><b>${total ? Math.round(ok / total * 100) + '%' : '—'}</b><span>accuracy</span></div><div><b>${NS.streak(l)}</b><span>day streak</span></div><div><b>${L().tests.length}</b><span>tests taken</span></div></div>
+      <div class="sect" id="goal">${goalHtml(l, false)}</div>
       <div class="sect"><div class="sect-h"><h2>Full test scores</h2></div>${fulls.length ? `${chartSvg(fulls.slice(-20).map(t => t.score), 400)}<p class="faint small">Out of 400. Your last ${Math.min(20, fulls.length)} full test${fulls.length > 1 ? 's' : ''}.</p>` : '<div class="empty">Take a full test to start a score history.</div>'}</div>
       <div class="sect"><div class="sect-h"><h2>Tricks</h2></div><div>${statusBar(cnt, ids.length)}</div>
         ${cnt('new') === ids.length ? `<div class="empty">You haven’t started any tricks yet. <button class="btn link" data-go="t" data-arg="${NS.nextTrick(l)}">Start with the first one →</button></div>` : [1, 2, 3, 4].map(c => { const arr = ids.filter(id => NS.trickCol(id, l) === c); return arr.length ? `<div><p class="eyebrow" style="margin:6px 0 8px">Problems ${COLR[c]}</p><div class="heat">${arr.map(id => { const s = NS.trickStatus(id, l); return `<button class="cell ${s.key}" data-go="t" data-arg="${id}" title="${esc(s.label)}">${NS.rich(trickName(id))}</button>`; }).join('')}</div></div>` : ''; }).join('')}</div>
@@ -993,6 +1034,7 @@
         <div id="moveout"></div></div></div>
       <div class="sect"><div class="sect-h"><h2>Reset</h2></div><div id="resetbox"><button class="btn ghost" data-act="resetAsk">Erase ${LV[l].toLowerCase()} progress</button></div></div>
       ${footer()}`;
+    fillGoal();
   }
 
   // a miss in a round: show the shortcut (or just the answer in a timed round), queue a retry, end a Hardcore run
@@ -1094,6 +1136,9 @@
     printTest() { const l = lv(); const cols = state.testKind === 'full' ? [1, 2, 3, 4] : [state.testCol]; go('print', NS.testCode(l, cols, NS.testSeed(), state.testDiff || 'contest')); },
     printCode(d) { const code = d.code || (state.test && state.test.code) || (state.teamCode && state.teamCode.code); if (code) guard(() => go('print', code)); },
     printNew() { const sp = state.printSpec; if (sp) go('print', NS.testCode(sp.lv, sp.cols, NS.testSeed(), sp.diff)); },
+    setGoal(d) { L().goal = +d.g; S.save(); $('#goal').innerHTML = goalHtml(lv(), false); fillGoal(); },
+    clearGoal() { delete L().goal; S.save(); $('#goal').innerHTML = goalHtml(lv(), false); },
+    goalDrill() { const P = NS.goalPlan(lv(), L().goal); if (P && P.list.length) guard(() => startSession({ mode: 'practice', tricks: P.list.map(x => x.id), label: `Goal ${P.goal}` })); },
     swReload() { const sw = state.swWaiting; if (sw) sw.postMessage('skip'); else location.reload(); },
     swLater() { const el = $('.upd'); if (el) el.remove(); },
     iosTipOff() { try { localStorage.setItem('eighty-in-ten:iostip', '1'); } catch (e) { /* shows again next time */ } const el = $('#iostip'); if (el) el.remove(); },

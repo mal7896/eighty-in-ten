@@ -707,6 +707,14 @@ body.in-session .upd { display: none; }
 /* the iPhone Home Screen tip: one quiet line under the day's summary */
 .iostip { color: var(--ink-3); margin-top: 6px; max-width: 62ch; line-height: 1.45; }
 .iostip .btn.link { color: var(--ink-2); }
+/* goal plan on the Progress page */
+.goalways { margin: 10px 0 0; padding-left: 1.1em; }
+.goalways li { margin-bottom: 4px; }
+table.t.goalt { width: auto; justify-self: start; align-self: start; margin-top: 12px; }
+table.goalt td, table.goalt th { text-align: center; padding: 6px 12px; }
+table.goalt td:first-child, table.goalt th:first-child { text-align: left; padding-left: 0; }
+.goallist { margin: 0; padding-left: 1.3em; }
+.goallist li { margin-bottom: 4px; }
 /* pacing chart on the test results */
 .pacewrap { overflow-x: auto; }
 svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }

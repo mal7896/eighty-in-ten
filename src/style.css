@@ -448,7 +448,7 @@ p.pagehead:first-child { margin-top: 0; }
 .q .qb .t.long { font-size: .98rem; }
 .q .ans { width: 6.5em; font-size: 1.02rem; }
 /* the problem you're on: highlighted, the one standout while you work */
-.q.cur { background: var(--hi-soft); box-shadow: inset 3px 0 0 var(--hi); }
+.q.cur { background: linear-gradient(90deg, var(--hi-soft), transparent 85%); box-shadow: inset 3px 0 0 var(--hi); }
 .q.mark-ok .qn::after { content: " ✓"; color: var(--ok); font-weight: 700; }
 .q.mark-bad .qn::after, .q.mark-skip .qn::after { content: " ✗"; color: var(--bad); font-weight: 700; }
 .q .keyline { grid-column: 2; font-size: .9rem; color: var(--ink-2); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -715,6 +715,8 @@ table.goalt td, table.goalt th { text-align: center; padding: 6px 12px; }
 table.goalt td:first-child, table.goalt th:first-child { text-align: left; padding-left: 0; }
 .goallist { margin: 0; padding-left: 1.3em; }
 .goallist li { margin-bottom: 4px; }
+/* the test keypad has no delete key: no erasing, as on paper */
+.keypad .kgap { display: block; }
 /* pacing chart on the test results */
 .pacewrap { overflow-x: auto; }
 svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }

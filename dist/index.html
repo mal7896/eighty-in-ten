@@ -462,7 +462,7 @@ p.pagehead:first-child { margin-top: 0; }
 .q .qb .t.long { font-size: .98rem; }
 .q .ans { width: 6.5em; font-size: 1.02rem; }
 /* the problem you're on: highlighted, the one standout while you work */
-.q.cur { background: var(--hi-soft); box-shadow: inset 3px 0 0 var(--hi); }
+.q.cur { background: linear-gradient(90deg, var(--hi-soft), transparent 85%); box-shadow: inset 3px 0 0 var(--hi); }
 .q.mark-ok .qn::after { content: " ✓"; color: var(--ok); font-weight: 700; }
 .q.mark-bad .qn::after, .q.mark-skip .qn::after { content: " ✗"; color: var(--bad); font-weight: 700; }
 .q .keyline { grid-column: 2; font-size: .9rem; color: var(--ink-2); display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -729,6 +729,8 @@ table.goalt td, table.goalt th { text-align: center; padding: 6px 12px; }
 table.goalt td:first-child, table.goalt th:first-child { text-align: left; padding-left: 0; }
 .goallist { margin: 0; padding-left: 1.3em; }
 .goallist li { margin-bottom: 4px; }
+/* the test keypad has no delete key: no erasing, as on paper */
+.keypad .kgap { display: block; }
 /* pacing chart on the test results */
 .pacewrap { overflow-x: auto; }
 svg.pace { width: 100%; max-width: 620px; height: auto; display: block; font: 12px var(--f-body); }
@@ -5823,7 +5825,7 @@ NS.G({
     return `<div class="keypad" role="group" aria-label="Keypad">
       ${nav ? `<div class="extra"><button type="button" class="fn" data-key="prev">↑ Previous</button>${ex.map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" class="fn" data-key="next">Next ↓</button></div>` : ''}
       ${!nav && ex.length ? `<div class="extra">${ex.map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}</div>` : ''}
-      ${['7', '8', '9'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" class="fn" data-key="back" aria-label="Delete">⌫</button>
+      ${['7', '8', '9'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}${nav ? '<span class="kgap" aria-hidden="true"></span>' : '<button type="button" class="fn" data-key="back" aria-label="Delete">⌫</button>'}
       ${['4', '5', '6'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" data-key="/">/</button>
       ${['1', '2', '3'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" data-key="-">−</button>
       <button type="button" data-key="0">0</button><button type="button" data-key=".">.</button><button type="button" class="fn" data-key=" " aria-label="Space, for mixed numbers">space</button><button type="button" class="enter" data-key="enter">Enter</button>
@@ -6362,7 +6364,7 @@ NS.G({
           <p class="note-s">${state.testKind === 'full' ? '80 problems in 10 minutes.' : `Problems ${COLR[state.testCol]}: 20 problems in 2 minutes 30 seconds.`}</p></div></div>
         <div class="cfg-row"><span class="cfg-l">Difficulty</span><div class="cfg-v">${diffSeg('tdiff', state.testDiff, false)}</div></div>
       </div>
-      <div class="row startbar"><button class="btn" data-act="startTest">Start the clock</button><button class="btn ghost" data-act="printTest">Print a paper copy</button><span class="faint small">Enter moves to the next blank. If a problem is taking too long, guess and move on: a skip costs the same as a miss.</span></div>
+      <div class="row startbar"><button class="btn" data-act="startTest">Start the clock</button><button class="btn ghost" data-act="printTest">Print a paper copy</button><span class="faint small">Enter moves to the next blank. If a problem is taking too long, guess and move on: a skip costs the same as a miss. There’s no erasing: as on paper, what you write stays.</span></div>
       <div class="codes">
         <div class="codebox"><label for="tcode"><b>Got a test code?</b> <span class="muted">Everyone who enters the same code gets the same test, so a team can take one together and compare.</span></label>
           <div class="row" style="margin-top:10px"><input id="tcode" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. ${l === 'ms' ? 'MF' : 'HF'}-7K2M" maxlength="10" aria-describedby="tcodemsg"><button class="btn ghost" data-act="codeStart">Start this test</button></div>
@@ -6407,17 +6409,25 @@ NS.G({
     const T = state.test; setNav('test');
     main.innerHTML = `<div class="sheet-top"><button class="x" data-act="leaveTest" aria-label="Leave this test" title="Leave this test">${IC.x}</button><span class="clock" id="tclock">${fmtTime(T.dur)}</span><span class="muted small" id="tdone">0 answered</span><span style="flex:1"></span>${T.diff !== 'contest' ? diffChip(T.diff) : ''}<span class="faint small mono tcode" title="Test code">${T.code}</span><button class="btn small ghost" data-act="finishTest">Finish and grade</button></div>
       <div id="sheet">${pages(T.probs, (p, i) => `<div class="q" data-i="${i}" id="q${i}"><span class="qn">${p.est ? '<span class="s">*</span>' : ''}(${p.n})</span><div class="qb"><span class="t ${isLong(p) ? 'long' : ''}">${R(p.p.h, true)}</span>${blankHtml(p, `data-i="${i}" id="a${i}"`)}</div></div>`)}</div>
-      <p class="faint small" style="margin-top:12px">${touch ? '' : 'Enter or ↓ moves to the next blank; ↑ goes back.'}</p>`;
+      <p class="faint small" style="margin-top:12px">${touch ? 'No erasing: as on paper, what you write stays.' : 'Enter or ↓ moves to the next blank; ↑ goes back; ← and → move within an answer. No erasing: as on paper, what you write stays.'}</p>`;
     if (touch) { const d = document.createElement('div'); d.className = 'dock'; d.innerHTML = keypadHtml(T.probs[0], true); document.body.appendChild(d); main.style.paddingBottom = '330px'; }
     const sheet = $('#sheet');
     T.answers.forEach((v, i) => { if (v) $('#a' + i).value = v; });
+    // No erasing, as on the paper test: nothing already written can be removed or written over. Arrow keys still
+    // move the cursor. beforeinput also catches phone keyboards, cut, undo and typing over a selection.
+    const noErase = e => e.preventDefault(); // quietly: the note under the sheet already says so
+    sheet.addEventListener('beforeinput', e => {
+      if (isNaN(+e.target.dataset.i)) return; const t = e.inputType || '';
+      if (t.startsWith('delete') || t.startsWith('history') || t === 'insertReplacementText' || e.target.selectionStart !== e.target.selectionEnd) noErase(e);
+    });
     sheet.addEventListener('keydown', e => {
       const i = +e.target.dataset.i; if (isNaN(i)) return;
+      if (e.key === 'Backspace' || e.key === 'Delete') { noErase(e); return; }
       if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); focusQ(i + 1); }
       if (e.key === 'ArrowUp') { e.preventDefault(); focusQ(i - 1); }
     });
     sheet.addEventListener('input', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.answers[i] = e.target.value; if (!T.at) T.at = []; if (e.target.value.trim()) T.at[i] = (Date.now() - T.start) / 1000; $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`; });
-    sheet.addEventListener('focusin', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.cur = i; $$('.q.cur').forEach(x => x.classList.remove('cur')); $('#q' + i).classList.add('cur'); if (touch) { const d = $('.dock'); if (d) d.innerHTML = keypadHtml(T.probs[i], true); } });
+    sheet.addEventListener('focusin', e => { const i = +e.target.dataset.i; if (isNaN(i)) return; T.cur = i; { const n = e.target.value.length; try { e.target.setSelectionRange(n, n); } catch (err) { /* not a text box */ } } /* cursor at the end, nothing selected to write over */ $$('.q.cur').forEach(x => x.classList.remove('cur')); $('#q' + i).classList.add('cur'); if (touch) { const d = $('.dock'); if (d) d.innerHTML = keypadHtml(T.probs[i], true); } });
     sheet.addEventListener('click', e => { const q = e.target.closest('.q'); if (q && !e.target.classList.contains('ans')) focusQ(+q.dataset.i); });
     focusQ(T.cur || 0, !T.cur);
     $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`;

@@ -260,7 +260,7 @@ ${units
 <p class="small faint">Online tests are new every time, at four difficulty levels from Warm-up to Super-hard. A team code lets a whole team take the same test.</p>
 
 <h2>Printable practice tests (PDF)</h2>
-<p>Each PDF is a complete test: problems 1–80 on two pages, laid out like a UIL test, then the answer key. To take the same test online, enter its code on the app’s Tests page.</p>
+<p>Each PDF is a complete test: problems 1–80 on two pages, laid out like a UIL test, then the answer key. To take the same test online, enter its code on the app’s Tests page. To score a test taken on paper, enter the code there and choose <i>Score a paper copy</i>, then type in the answers.</p>
 <div class="tablewrap"><table class="tests"><thead><tr><th>Level</th><th>Difficulty</th><th>PDF</th><th>Code</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="small faint">Contest matches a typical TMSCA or UIL invitational. Hard matches Regional and State tests. More printable tests, at any level, come from the app: start a test, then choose Print it.</p>
 

@@ -1,7 +1,7 @@
 // Offline copy of Eighty in Ten. build.py writes this file into docs/ with a new version for every release.
 // The app page and icons are saved on install and served from the saved copy, so the site opens with no
 // connection. A new release installs in the background and waits; the page offers a reload to switch to it.
-const VERSION = '26fb5e1951';
+const VERSION = '2959940011';
 const APP = 'eit-app-' + VERSION;
 const EXT = 'eit-ext'; // KaTeX and the fonts, from cdnjs and Google Fonts
 const EXTRA = ["https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js", "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap", "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap", "https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap", "https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap", "https://fonts.googleapis.com/css2?family=Tinos:wght@400;700&display=swap"];

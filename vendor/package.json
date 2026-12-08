@@ -1,7 +1,7 @@
 {
   "name": "vendor",
   "version": "1.0.0",
-  "description": "Libraries used to build and check Eighty in Ten. KaTeX is bundled into the page; Prettier formats the code; esbuild checks that a cleanup changed only comments and whitespace (tools/samecode.js).",
+  "description": "Libraries used to build and check Eighty in Ten. KaTeX is bundled into the page; esbuild shrinks the built page and checks that a cleanup changed only comments and whitespace (tools/samecode.js); Prettier formats the code.",
   "author": "",
   "license": "ISC",
   "dependencies": {

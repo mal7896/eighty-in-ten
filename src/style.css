@@ -3278,6 +3278,33 @@ body.in-session .upd {
 .iostip .btn.link {
   color: var(--ink-2);
 }
+/* paper scoring, result codes and team results */
+.paperlbl {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.teamcode .mono.rcode {
+  word-break: break-all;
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+}
+.field.rin.tname {
+  width: 14em;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+}
+table.t tr.avg td {
+  border-bottom: 0;
+  border-top: 1px solid var(--ink-3);
+}
+.teammiss {
+  padding-left: 2.6em;
+  margin: 0;
+}
+.teammiss li {
+  margin-bottom: 10px;
+}
 /* goal plan on the Progress page */
 .goalways {
   margin: 10px 0 0;

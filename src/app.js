@@ -165,12 +165,13 @@
     }
     return [];
   }
-  function keypadHtml(p, nav) {
+  // nav: the test keypad, with Previous and Next, and no delete key (no erasing on a test) unless canErase
+  function keypadHtml(p, nav, canErase) {
     const ex = extraKeys(p);
     return `<div class="keypad" role="group" aria-label="Keypad">
       ${nav ? `<div class="extra"><button type="button" class="fn" data-key="prev">↑ Previous</button>${ex.map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" class="fn" data-key="next">Next ↓</button></div>` : ''}
       ${!nav && ex.length ? `<div class="extra">${ex.map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}</div>` : ''}
-      ${['7', '8', '9'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}${nav ? '<span class="kgap" aria-hidden="true"></span>' : '<button type="button" class="fn" data-key="back" aria-label="Delete">⌫</button>'}
+      ${['7', '8', '9'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}${nav && !canErase ? '<span class="kgap" aria-hidden="true"></span>' : '<button type="button" class="fn" data-key="back" aria-label="Delete">⌫</button>'}
       ${['4', '5', '6'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" data-key="/">/</button>
       ${['1', '2', '3'].map(k => `<button type="button" data-key="${k}">${k}</button>`).join('')}<button type="button" data-key="-">−</button>
       <button type="button" data-key="0">0</button><button type="button" data-key=".">.</button><button type="button" class="fn" data-key=" " aria-label="Space, for mixed numbers">space</button><button type="button" class="enter" data-key="enter">Enter</button>
@@ -183,6 +184,18 @@
   document.addEventListener('pointerdown', e => {
     if (e.target.closest('.keypad')) e.preventDefault();
   }); // keep focus in the input
+  // the name on a result code: remembered, and the code shown updates as it's typed
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'tname' || !state.test || !state.test.res) return;
+    const v = e.target.value.trim().slice(0, 40);
+    if (v) S.data.settings.tname = v;
+    else delete S.data.settings.tname;
+    S.save();
+    const T = state.test;
+    const marks = T.res.marks.map(x => ({ ok: 'o', bad: 'x', skip: 's' })[x] || '-').join('');
+    const c = $('#rcode');
+    if (c) c.textContent = NS.resultCode(T.code, marks, v);
+  });
   // the goal's own number: 20 to 400, set when the box loses focus or Enter is pressed
   document.addEventListener('change', e => {
     if (e.target.id !== 'goalin') return;
@@ -289,7 +302,10 @@
   }
   function route() {
     const h = location.hash.slice(1) || 'home';
-    if ((!lv() && h !== 'display' && !h.startsWith('print-') && !h.startsWith('ws-')) || h === 'level') {
+    if (
+      (!lv() && h !== 'display' && h !== 'team' && !h.startsWith('print-') && !h.startsWith('ws-')) ||
+      h === 'level'
+    ) {
       if (h !== 'level' && h !== 'home') state.afterLevel = h;
       return viewLevel();
     }
@@ -311,11 +327,12 @@
       test: viewTests,
       progress: viewProgress,
       ws: () => viewWorksheet(arg),
+      team: viewTeam,
       print: () => viewPrint(arg),
       display: viewDisplay,
     };
     (views[v] || viewHome)();
-    setNav(v === 't' || v === 'ws' ? 'tricks' : v === 'print' ? 'test' : v);
+    setNav(v === 't' || v === 'ws' ? 'tricks' : v === 'print' || v === 'team' ? 'test' : v);
     {
       const aa = $('.aa');
       if (aa) aa.setAttribute('aria-current', v === 'display' ? 'page' : 'false');
@@ -1326,7 +1343,7 @@
       <div class="row startbar"><button class="btn" data-act="startTest">Start the clock</button><button class="btn ghost" data-act="printTest">Print a paper copy</button><span class="faint small">Enter moves to the next blank. If a problem is taking too long, guess and move on: a skip costs the same as a miss. There’s no erasing: as on paper, what you write stays.</span></div>
       <div class="codes">
         <div class="codebox"><label for="tcode"><b>Got a test code?</b> <span class="muted">Everyone who enters the same code gets the same test, so a team can take one together and compare.</span></label>
-          <div class="row" style="margin-top:10px"><input id="tcode" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. ${l === 'ms' ? 'MF' : 'HF'}-7K2M" maxlength="10" aria-describedby="tcodemsg"><button class="btn ghost" data-act="codeStart">Start this test</button></div>
+          <div class="row" style="margin-top:10px"><input id="tcode" class="field" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. ${l === 'ms' ? 'MF' : 'HF'}-7K2M" maxlength="10" aria-describedby="tcodemsg"><button class="btn ghost" data-act="codeStart">Start this test</button><button class="btn ghost" data-act="codeStart" data-paper="1" title="Took this test on paper? Type your answers in to score it.">Score a paper copy</button></div>
           <p class="small" id="tcodemsg" aria-live="polite" style="margin-top:8px"></p></div>
         <div class="codebox" id="teambox">${teamBox()}</div>
       </div>
@@ -1335,7 +1352,7 @@
           <ul class="stack small" style="padding-left:18px;margin:0;gap:6px"><li>Work in order. A skipped problem before your last answer counts as wrong.</li><li>No scratch paper, no calculators. Write only the final answer.</li><li>At a real contest, an erased or written-over answer can be marked wrong. Write it once.</li><li>Fractions in lowest terms. Mixed numbers or improper fractions are both fine unless the problem names one.</li><li>A repeating value like 2/3 must be a fraction, not .67.</li><li>Starred (*) problems accept integers within 5% of the exact answer.</li></ul>
           <ul class="stack small" style="padding-left:18px;margin:0;gap:6px"><li>Earn 5 points for a correct answer. Lose 4 for a wrong answer or a blank before your last answer.</li><li>Blanks after your last answer score zero.</li><li>On a star problem, don’t compute exactly. Round and write it down.</li><li>Losing time on a hard problem costs you easy ones later. Give it a few seconds, guess if you must, and move on.</li></ul>
         </div></details>
-      <div class="sect"><div class="sect-h"><h2>Recent tests</h2></div>${hist.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>When</th><th>Test</th><th style="text-align:right">Score</th><th style="text-align:right">Right</th><th style="text-align:right">Last tried</th><th>Code</th></tr></thead><tbody>${hist.map(t => `<tr><td>${new Date(t.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td>${t.kind === 'full' ? 'Full' : `Problems ${COLR[t.col]}`}${codeDiff(t.code)}</td><td class="n"><b>${t.score}</b></td><td class="n">${t.correct}</td><td class="n">${t.last}</td><td>${t.code ? `<button class="btn link small mono" data-act="retake" data-code="${t.code}" title="Take this test again">${t.code}</button>` : '<span class="faint">—</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No tests yet. Try one full test a week, with single columns in between.</div>'}</div>
+      <div class="sect"><div class="sect-h"><h2>Recent tests</h2></div>${hist.length ? `<div class="tablewrap"><table class="t"><thead><tr><th>When</th><th>Test</th><th style="text-align:right">Score</th><th style="text-align:right">Right</th><th style="text-align:right">Last tried</th><th>Code</th></tr></thead><tbody>${hist.map(t => `<tr><td>${new Date(t.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</td><td>${t.kind === 'full' ? 'Full' : `Problems ${COLR[t.col]}`}${codeDiff(t.code)}${t.paper ? ' <span class="faint">(paper)</span>' : ''}</td><td class="n"><b>${t.score}</b></td><td class="n">${t.correct}</td><td class="n">${t.last}</td><td>${t.code ? `<button class="btn link small mono" data-act="retake" data-code="${t.code}" title="Take this test again">${t.code}</button>` : '<span class="faint">—</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No tests yet. Try one full test a week, with single columns in between.</div>'}</div>
     </div>${footer()}`;
     const tc = $('#tcode');
     if (tc) {
@@ -1368,13 +1385,74 @@
     const tc = state.teamCode;
     if (!tc)
       return `<b>Giving your team a test?</b> <span class="muted">Make a code for ${what} without starting it. Share the code, and everyone enters it in the box ${matchMedia('(max-width: 720px)').matches ? 'above' : 'beside this one'}.</span>
-      <div class="row" style="margin-top:10px"><button class="btn" data-act="teamCode">Make a team code</button></div>`;
+      <div class="row" style="margin-top:10px;gap:16px"><button class="btn" data-act="teamCode">Make a team code</button><button class="btn link small" data-go="team">Collect your team’s results</button></div>`;
     return `<b>Your team code</b> <span class="muted">for ${tc.what}.</span>
       <div class="teamcode"><span class="mono" id="teamcode">${tc.code}</span><button class="btn small" data-act="copyCode" data-code="${tc.code}">Copy</button></div>
-      <p class="small muted">Students open Tests, enter the code under <i>Got a test code?</i>, and start when you say go. Each code always gives the same problems.</p>
+      <p class="small muted">Students open Tests, enter the code under <i>Got a test code?</i>, and start when you say go. Each code always gives the same problems. Afterward, each student’s results page has a result code to send you; paste them into <button class="btn link small" data-go="team">Team results</button>.</p>
       <div class="row" style="margin-top:10px"><button class="btn ghost small" data-act="teamStart">Take it myself</button><button class="btn ghost small" data-act="printCode" data-code="${tc.code}">Print it</button><button class="btn link small" data-act="teamCode">Make a different code</button></div>`;
   }
-  function startTest(spec) {
+  // Team results: a coach pastes the result codes students send, and sees each test's scores side by side
+  // and the problems the most students missed. Nothing leaves this page; the codes are read right here.
+  function viewTeam() {
+    main.innerHTML = `<button class="back" data-go="test">${IC.left} Tests</button>
+      <header class="pagehead" style="margin-top:10px"><h1>Team results</h1>
+      <p class="lede">Paste the result codes your students send you, one per line or all together. Each student finds theirs on the results page after a test, under <i>For your coach</i>.</p></header>
+      <textarea class="codearea" id="teamin" rows="6" spellcheck="false" autocapitalize="off" placeholder="EITR1.HF-ZRJD-X.…" aria-label="Result codes">${esc(state.teamIn || '')}</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" data-act="teamRead">Show results</button>${state.teamIn ? '<button class="btn ghost" data-act="teamClearIn">Clear</button>' : ''}</div>
+      <div id="teamout">${state.teamIn ? teamTables(state.teamIn) : ''}</div>`;
+  }
+  function teamTables(text) {
+    const tokens = text.split(/[\s,;]+/).filter(Boolean);
+    const groups = new Map(),
+      bad = [];
+    for (const t of tokens) {
+      const r = NS.readResultCode(t);
+      if (!r) {
+        bad.push(t);
+        continue;
+      }
+      if (!groups.has(r.code)) groups.set(r.code, []);
+      groups.get(r.code).push(r);
+    }
+    const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+    const out = [...groups].map(([code, rs]) => {
+      const sp = rs[0].spec,
+        full = sp.cols.length === 4;
+      rs.sort((a, b) => b.score - a.score);
+      const avg = k => (rs.reduce((t, r) => t + r[k], 0) / rs.length).toFixed(1).replace(/\.0$/, '');
+      const probs = NS.buildTest(sp.lv, sp.seed, sp.cols, sp.diff);
+      // a problem counts as missed by a student who reached it (got to it or past it) and didn't get it right
+      const missed = probs
+        .map((p, i) => {
+          const reached = rs.filter(r => r.marks[i] !== '-');
+          const miss = reached.filter(r => r.marks[i] !== 'o').length;
+          return { p, i, miss, reached: reached.length };
+        })
+        .filter(x => x.reached && x.miss / x.reached >= 0.4 && x.miss >= Math.min(2, rs.length))
+        .sort((a, b) => b.miss / b.reached - a.miss / a.reached || a.i - b.i)
+        .slice(0, 8);
+      return `<div class="sect"><div class="sect-h"><h2>${LV[sp.lv]}, ${full ? 'full test' : `problems ${COLR[sp.cols[0]]}`}, ${NS.DIFFS[NS.diffIdx(sp.diff)].name}</h2><span class="mono small faint">${code}</span></div>
+        <div class="tablewrap"><table class="t"><thead><tr><th>Student</th><th style="text-align:right">Score</th><th style="text-align:right">Reached</th><th style="text-align:right">Right</th><th style="text-align:right">Wrong</th><th style="text-align:right">Skipped</th></tr></thead><tbody>
+        ${rs.map((r, k) => `<tr><td>${r.name ? esc(r.name) : `<span class="faint">Student ${k + 1}</span>`}</td><td class="n"><b>${r.score}</b></td><td class="n">${r.last}</td><td class="n">${r.correct}</td><td class="n">${r.wrong}</td><td class="n">${r.skipped}</td></tr>`).join('')}
+        ${rs.length > 1 ? `<tr class="avg"><td class="faint">Average of ${rs.length}</td><td class="n"><b>${avg('score')}</b></td><td class="n">${avg('last')}</td><td class="n">${avg('correct')}</td><td class="n">${avg('wrong')}</td><td class="n">${avg('skipped')}</td></tr>` : ''}
+        </tbody></table></div>
+        ${missed.length ? `<h3 style="margin-top:8px">Missed the most</h3><ol class="teammiss">${missed.map(x => `<li value="${x.p.n}"><span class="t">${R(x.p.p.h, true)}</span> <span class="faint small">${x.miss} of ${x.reached} missed, <button class="btn link small" data-go="t" data-arg="${x.p.trick}">${NS.rich(trickName(x.p.trick), true)}</button></span></li>`).join('')}</ol>` : ''}
+      </div>`;
+    });
+    const none = !groups.size
+      ? `<p class="muted" style="margin-top:14px">No result codes found. They start with EITR1.</p>`
+      : '';
+    return (
+      none +
+      out.join('') +
+      (bad.length
+        ? `<p class="small faint" style="margin-top:14px">${bad.length === 1 ? 'One code' : `${bad.length} codes`} couldn’t be read: ${bad.map(b => `<span class="mono">${esc(b.length > 24 ? b.slice(0, 24) + '…' : b)}</span>`).join(', ')}. A code may have been cut off when it was copied.</p>`
+        : '')
+    );
+  }
+  // paper: the student took this test on a printed sheet and is typing their answers in to be scored.
+  // There's no clock, they may correct typing slips, and nothing is timed.
+  function startTest(spec, paper) {
     const l = lv();
     const cols = spec ? spec.cols : state.testKind === 'full' ? [1, 2, 3, 4] : [state.testCol];
     const seed = spec ? spec.seed : NS.testSeed();
@@ -1397,6 +1475,7 @@
       start: Date.now(),
       done: false,
       cur: 0,
+      paper: !!paper,
     };
     if (location.hash.slice(1) !== 'test') {
       location.hash = 'test';
@@ -1411,13 +1490,13 @@
   function renderTest() {
     const T = state.test;
     setNav('test');
-    main.innerHTML = `<div class="sheet-top"><button class="x" data-act="leaveTest" aria-label="Leave this test" title="Leave this test">${IC.x}</button><span class="clock" id="tclock">${fmtTime(T.dur)}</span><span class="muted small" id="tdone">0 answered</span><span style="flex:1"></span>${T.diff !== 'contest' ? diffChip(T.diff) : ''}<span class="faint small mono tcode" title="Test code">${T.code}</span><button class="btn small ghost" data-act="finishTest">Finish and grade</button></div>
+    main.innerHTML = `<div class="sheet-top"><button class="x" data-act="leaveTest" aria-label="Leave this test" title="Leave this test">${IC.x}</button>${T.paper ? '<span class="paperlbl">Scoring a paper test</span>' : `<span class="clock" id="tclock">${fmtTime(T.dur)}</span>`}<span class="muted small" id="tdone">0 answered</span><span style="flex:1"></span>${T.diff !== 'contest' ? diffChip(T.diff) : ''}<span class="faint small mono tcode" title="Test code">${T.code}</span><button class="btn small ghost" data-act="finishTest">Finish and grade</button></div>
       <div id="sheet">${pages(T.probs, (p, i) => `<div class="q" data-i="${i}" id="q${i}"><span class="qn">${p.est ? '<span class="s">*</span>' : ''}(${p.n})</span><div class="qb"><span class="t ${isLong(p) ? 'long' : ''}">${R(p.p.h, true)}</span>${blankHtml(p, `data-i="${i}" id="a${i}"`)}</div></div>`)}</div>
-      <p class="faint small" style="margin-top:12px">${touch ? 'No erasing: as on paper, what you write stays.' : 'Enter or ↓ moves to the next blank; ↑ goes back; ← and → move within an answer. No erasing: as on paper, what you write stays.'}</p>`;
+      <p class="faint small" style="margin-top:12px">${T.paper ? 'Type each answer exactly as it is on your paper, and leave a blank empty. You can fix typing slips here; the grading is the same as online.' : touch ? 'No erasing: as on paper, what you write stays.' : 'Enter or ↓ moves to the next blank; ↑ goes back; ← and → move within an answer. No erasing: as on paper, what you write stays.'}</p>`;
     if (touch) {
       const d = document.createElement('div');
       d.className = 'dock';
-      d.innerHTML = keypadHtml(T.probs[0], true);
+      d.innerHTML = keypadHtml(T.probs[0], true, T.paper);
       document.body.appendChild(d);
       main.style.paddingBottom = '330px';
     }
@@ -1427,7 +1506,9 @@
     });
     // No erasing, as on the paper test: nothing already written can be removed or written over. Arrow keys still
     // move the cursor. beforeinput also catches phone keyboards, cut, undo and typing over a selection.
-    const noErase = e => e.preventDefault(); // quietly: the note under the sheet already says so
+    const noErase = e => {
+      if (!T.paper) e.preventDefault(); // quietly: the note under the sheet already says so; typing in a paper test may be fixed
+    };
     sheet.addEventListener('beforeinput', e => {
       if (isNaN(+e.target.dataset.i)) return;
       const t = e.inputType || '';
@@ -1460,7 +1541,7 @@
       if (isNaN(i)) return;
       T.answers[i] = e.target.value;
       if (!T.at) T.at = [];
-      if (e.target.value.trim()) T.at[i] = (Date.now() - T.start) / 1000;
+      if (e.target.value.trim() && !T.paper) T.at[i] = (Date.now() - T.start) / 1000;
       $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`;
     });
     sheet.addEventListener('focusin', e => {
@@ -1479,7 +1560,7 @@
       $('#q' + i).classList.add('cur');
       if (touch) {
         const d = $('.dock');
-        if (d) d.innerHTML = keypadHtml(T.probs[i], true);
+        if (d) d.innerHTML = keypadHtml(T.probs[i], true, T.paper);
       }
     });
     sheet.addEventListener('click', e => {
@@ -1489,6 +1570,7 @@
     focusQ(T.cur || 0, !T.cur);
     $('#tdone').textContent = `${T.answers.filter(a => a.trim()).length} answered`;
     clearInterval(state.testTimer);
+    if (T.paper) return; // no clock when scoring a paper test
     const upd = () => {
       if (!state.test || state.test !== T || T.done) return clearInterval(state.testTimer);
       const left = Math.max(0, T.dur - (Date.now() - T.start) / 1000);
@@ -1542,9 +1624,12 @@
     clearInterval(state.testTimer);
     T.done = true;
     {
+      // if time ran out while "Grade now?" was showing, take the question away
       const cb = $('#confirmbar');
       if (cb) cb.remove();
-    } // time ran out while asking T.timeUp = timeUp; T.used = Math.min(T.dur, (Date.now() - T.start) / 1000);
+    }
+    T.timeUp = timeUp;
+    T.used = T.paper ? null : Math.min(T.dur, (Date.now() - T.start) / 1000);
     const d = $('.dock');
     if (d) d.remove();
     main.style.paddingBottom = '';
@@ -1577,6 +1662,7 @@
       skipped: T.res.skipped,
       last: T.res.last,
       m: T.res.marks.map(x => ({ ok: 'o', bad: 'x', skip: 's' })[x] || '-').join(''),
+      ...(T.paper ? { paper: 1 } : {}),
       ...(bts.length
         ? {
             bt: [0, 1, 2, 3].map(b => {
@@ -1623,7 +1709,7 @@
           ? `Under 60% right. ${NS.DIFFS[1].name} level matches a real test; try your next one there.`
           : '';
     main.innerHTML = `<div class="stack">
-      <div class="card"><p class="eyebrow">${full ? 'Full test' : `Problems ${COLR[T.cols[0]]}`}, ${NS.DIFFS[NS.diffIdx(T.diff)].name}, ${T.timeUp ? 'time' : `finished at ${fmtTime(T.used)}`}</p>
+      <div class="card"><p class="eyebrow">${full ? 'Full test' : `Problems ${COLR[T.cols[0]]}`}, ${NS.DIFFS[NS.diffIdx(T.diff)].name}, ${T.paper ? 'scored from paper' : T.timeUp ? 'time' : `finished at ${fmtTime(T.used)}`}</p>
         <div class="res-top" style="margin-top:10px"><div><div class="big">${r.score}</div><p class="faint small">out of ${max}${pb ? '. <b style="color:var(--ok)">Personal best.</b>' : ''}</p></div>
           <div class="stack" style="gap:10px"><div class="kv"><div><b>${r.correct}</b><span>right (+${5 * r.correct})</span></div><div><b>${r.wrong}</b><span>wrong (−${4 * r.wrong})</span></div><div><b>${r.skipped}</b><span>skipped (−${4 * r.skipped})</span></div><div><b>${r.last}</b><span>last problem tried</span></div></div>
           ${full ? `<div class="cols4">${byCol.map(b => `<div><span class="faint small">${COLR[b.c]}</span><br><b>${b.ok}</b><span class="faint small">/${b.tried || 0} tried</span></div>`).join('')}</div>` : ''}</div></div>
@@ -1631,6 +1717,7 @@
         ${r.skipped ? `<p class="small" style="margin-top:14px">Skips cost as much as wrong answers. ${r.skipped} skip${r.skipped > 1 ? 's' : ''} took ${4 * r.skipped} points. If you can’t solve one, a guess is better than a blank.</p>` : ''}
         <p class="small muted" style="margin-top:14px">Test code <b class="mono" style="color:var(--ink)">${T.code}</b>. Share it and teammates get this same test. <button class="btn link small" data-act="copyCode">Copy</button>&ensp;<button class="btn link small" data-act="printCode">Print it</button></p>
         <div class="row" style="margin-top:12px"><button class="btn hi" data-act="testAgain">New test</button><button class="btn ghost" data-act="testMenu">Test options</button>${missTricks.length ? `<button class="btn ghost" data-act="drillMissed">Drill what I missed</button>` : ''}</div></div>
+      ${coachCardHtml(T)}
       ${paceHtml(T)}
       ${missTricks.length ? `<div class="card"><h3 style="margin-bottom:10px">Review these tricks</h3><div class="row">${missTricks.map(id => `<button class="btn small ghost" data-go="t" data-arg="${id}">${NS.rich(trickName(id))}</button>`).join('')}</div></div>` : ''}
       <div><h2 style="margin-bottom:10px">Your sheet</h2><p class="muted small" style="margin-bottom:12px">Tap any problem you missed to see the shortcut.</p>
@@ -1644,6 +1731,16 @@
     </div>`;
   }
 
+  // "For your coach": the student's result code (marks only, no answers), with an optional name that's remembered.
+  function coachCardHtml(T) {
+    const marks = T.res.marks.map(x => ({ ok: 'o', bad: 'x', skip: 's' })[x] || '-').join('');
+    const name = S.data.settings.tname || '';
+    const code = NS.resultCode(T.code, marks, name);
+    return `<div class="card coachcard"><h3 style="margin-bottom:4px">For your coach</h3>
+      <p class="small muted" style="margin-bottom:10px">If your coach is collecting results, send this code. It shows which problems you got right, wrong or skipped, but not your answers.</p>
+      <div class="row" style="gap:10px;align-items:center"><label class="small faint row" style="gap:6px">Your name <input class="field rin tname" id="tname" maxlength="40" autocomplete="name" value="${esc(name)}" placeholder="optional"></label></div>
+      <div class="teamcode" style="margin-top:10px"><span class="mono rcode" id="rcode">${code}</span><button class="btn small" data-act="copyResult">Copy</button></div></div>`;
+  }
   // time spent on each block of 20 in a full test: [block, seconds, last problem reached in it, answers in it]
   function blockTimes(T, done) {
     const at = T.at || [];
@@ -1830,7 +1927,7 @@
     );
     const key = uilKey(`Number Sense Answer Key ${lvShort} • ${dn} • ${tc}`);
     main.innerHTML = `<div class="noprint"><button class="back" data-go="test">${IC.left} Tests</button>
-      <header class="pagehead" style="margin-top:10px"><h1>Print a test</h1><p class="lede">${what[0].toUpperCase() + what.slice(1)}, laid out like a UIL test sheet on letter paper, with the answer key on the last page. Students can also take this test on the site with code <b class="mono">${tc}</b>.</p></header>
+      <header class="pagehead" style="margin-top:10px"><h1>Print a test</h1><p class="lede">${what[0].toUpperCase() + what.slice(1)}, laid out like a UIL test sheet on letter paper, with the answer key on the last page. Students can also take this test on the site with code <b class="mono">${tc}</b>. After a paper test, students can score it there too: enter the code on the Tests page and choose <i>Score a paper copy</i>.</p></header>
       <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button><button class="btn ghost" data-act="printNew">A different test</button></div>
       <p class="faint small" id="printmsg">Print double-sided so it matches a real test sheet. The answer key is the last page, so you can keep it back. In the print window, open <b>More settings</b> and check that Margins is <b>Default</b>, Scale is <b>Default</b>, and <b>Headers and footers</b> is off. If the Print button does nothing, use your browser’s Print command (Ctrl+P, or ⌘P on a Mac).</p></div>
       <div class="paper" id="paper">${pages.join('')}${key}</div>`;
@@ -2821,7 +2918,9 @@
       if (!T) return;
       const blank = T.answers.filter(a => !a.trim()).length;
       confirmBar(
-        `Grade now? ${fmtTime(Math.max(0, T.dur - (Date.now() - T.start) / 1000))} is left on the clock.`,
+        T.paper
+          ? 'Grade these answers? Check that each one matches your paper first.'
+          : `Grade now? ${fmtTime(Math.max(0, T.dur - (Date.now() - T.start) / 1000))} is left on the clock.`,
         'Grade it',
         () => gradeTest(false)
       );
@@ -3000,7 +3099,8 @@
       state.keepScroll = true;
       viewPractice();
     },
-    codeStart() {
+    // d.paper: score a test taken on paper (from the "Score a paper copy" button)
+    codeStart(d) {
       const inp = $('#tcode');
       const msg = $('#tcodemsg');
       const v = inp.value.trim();
@@ -3020,7 +3120,7 @@
         return say(
           `That’s a ${LV[spec.lv].toLowerCase()} test. Switch levels with the button at the top right, then enter it again.`
         );
-      startTest(spec);
+      startTest(spec, !!(d && d.paper));
     },
     retake(d) {
       const spec = NS.readTestCode(d.code);
@@ -3042,6 +3142,17 @@
       } catch (e) {
         el.textContent = 'Select the code to copy it';
       }
+    },
+    teamRead() {
+      state.teamIn = $('#teamin').value.trim();
+      $('#teamout').innerHTML = state.teamIn ? teamTables(state.teamIn) : '';
+    },
+    teamClearIn() {
+      state.teamIn = '';
+      viewTeam();
+    },
+    copyResult(d, el) {
+      ACT.copyCode({ code: $('#rcode').textContent }, el);
     },
     testMenu() {
       state.test = null;

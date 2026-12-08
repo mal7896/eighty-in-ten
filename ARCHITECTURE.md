@@ -1,8 +1,9 @@
 # How Eighty in Ten is put together
 
 Eighty in Ten is one HTML page with no server. Everything (making problems, grading, lessons, progress) runs in
-the student's browser. `build.py` joins the files in `src/` into that page and builds the GitHub Pages site
-around it.
+the student's browser. `build.py` joins the files in `src/` into that page, shrinks the joined code with
+esbuild (comments and spacing only; names are kept, and `src/` stays as written), and builds the GitHub
+Pages site around it.
 
 ```
 src/            the app, as separate files joined in order by build.py
@@ -63,10 +64,22 @@ columns, seed and difficulty into a short code like `HF-ZRJD-X`, and `NS.readTes
 same code gives the same test on any device. Adding or changing a generator changes what old codes build,
 so the printed PDFs are reprinted after such changes (`tools/pdfs.py`).
 
+A test taken on paper is scored by starting the same code in paper mode (`startTest(spec, true)`): no
+clock, typing slips can be fixed, and the result is saved like an online test with `paper: 1`.
+
+### Result codes and team results
+
+After a test, the results page shows a result code for the student's coach:
+`EITR1.<test code>.<marks><check>[.<name>]` (`NS.resultCode` / `NS.readResultCode` in `engine.js`). It
+holds only right, wrong or skipped for each problem up to the last one attempted, packed three to a
+character, plus a check character that catches typos and an optional name. It never holds the answers.
+The coach pastes codes into `#team`, which groups them by test, rebuilds each test from its code, and
+lists scores and the problems missed most. It all runs in the coach's browser, with no accounts or server.
+
 ## The page (`app.js`)
 
 - **Routing.** `location.hash` picks the view: `#home`, `#tricks`, `#t-<trick>`, `#memorize[-<set>]`,
-  `#practice`, `#test`, `#progress`, `#display`, `#print-<code>` and `#ws-<trick>-<level>-<sheet>`.
+  `#practice`, `#test`, `#progress`, `#display`, `#team`, `#print-<code>` and `#ws-<trick>-<level>-<sheet>`.
   `route()` calls the view, which writes `main.innerHTML`.
 - **Actions.** Buttons carry `data-go` (change view) or `data-act` (run a function in the `ACT` table). One
   click listener handles them all, so views are plain HTML strings.
@@ -107,6 +120,7 @@ The claude.ai artifact (`dist/index.html`) is the same app without those site-on
 | `node test/latex.js` | every prompt, step and lesson typesets |
 | `node test/memo.js` | every Memorize card |
 | `node test/goal.js` | the goal plan's math |
+| `node test/team.js` | result codes round-trip, score correctly, catch typos and refuse bad codes |
 | `node test/transfer.js` | progress codes round-trip and bad ones are refused |
 | `node test/difficulty.js` | difficulty ordering, variety, and match to real tests |
-| `python3 test/e2e*.py` | browser runs of the whole app: practice, tests, printing, display settings |
+| `python3 test/e2e*.py` | browser runs of the whole app: practice, tests, printing, display settings, paper scoring and team results |

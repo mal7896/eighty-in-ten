@@ -853,6 +853,12 @@ function tex(latex, display) {
         strict: false,
         output: 'html',
       });
+      // screen readers can't make sense of KaTeX's drawn spans, so the math gets a spoken label instead:
+      // the same readable text used when a problem is copied (5/8, x², √(…), lim(x→2))
+      html = html.replace(
+        '<span class="katex">',
+        `<span class="katex" role="img" aria-label="${esc(NS.latexText(latex)).replace(/"/g, '&quot;')}">`
+      );
       if (big) html = '<span class="dmath">' + html + '</span>';
     } catch (e) {
       html = latexFallback(latex);

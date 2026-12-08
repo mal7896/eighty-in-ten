@@ -11,6 +11,19 @@ root = pathlib.Path(__file__).parent
 order = ['core.js','gens_mult.js','gens_frac.js','gens_nt.js','gens_alg.js','gens_geo.js','gens_misc.js','gens_calc.js','gens_est.js','gens_more.js','gens_uil.js','gens_uil2.js', 'gens_ms.js', 'gens_new.js','tricks.js','engine.js','memo.js','app.js']
 js = '\n'.join((root/'src'/f).read_text() for f in order)
 css = (root/'src'/'style.css').read_text()
+# Shrink the bundled code and styles for the page: esbuild drops comments, spaces and line breaks and tidies
+# trivial syntax, but keeps every name, so an error still points at the real function. src/ stays as written;
+# only the built page is compact. Without esbuild (cd vendor && npm install) the page is built unshrunk.
+esb = root/'vendor'/'node_modules'/'.bin'/'esbuild'
+def shrink(code, loader):
+    import subprocess
+    r = subprocess.run([str(esb), f'--loader={loader}', '--minify-whitespace', '--minify-syntax', '--log-level=warning'], input=code, capture_output=True, text=True)
+    if r.returncode: raise SystemExit('esbuild could not shrink the ' + loader + ':\n' + r.stderr)
+    return r.stdout
+if esb.exists():
+    js, css = shrink(js, 'js'), shrink(css, 'css')
+else:
+    print('note: esbuild is not installed, so the page is built without shrinking (cd vendor && npm install)')
 # KaTeX's stylesheet, with the fonts the app uses inlined as data URIs (the rest are dropped to save space)
 kdir = root/'vendor'/'node_modules'/'katex'/'dist'
 kcss = (kdir/'katex.min.css').read_text()

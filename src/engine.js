@@ -253,6 +253,82 @@
      format: level letter (M/H), F for full or the column number, dash, 4 characters of seed */
   const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
   NS.testSeed = () => NS.newSeed() & 0xfffff;
+
+  /* ---------- result codes: one student's marks on a test, for a coach to collect ----------
+     EITR1.<test code>.<marks><check>[.<name>]
+     marks: one per problem (o right, x wrong, s skipped, - not reached) up to the last one attempted, packed
+     three to a base-64 character (the rest of the test is not reached, so it's left off);
+     check: one character that catches most typos; name: optional, base64url of the UTF-8 text.
+     The code holds no answers, only right/wrong/skipped, so a coach sees scores and what was missed. */
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+  const MARK = '-oxs'; // '-' is 0, so the not-reached end of a test packs to nothing
+  const sum64 = str => [...str].reduce((t, ch) => (t * 31 + B64.indexOf(ch) + 7) % 64, 11);
+  const nameEnc = n => {
+    const b = new TextEncoder().encode(n);
+    let bin = '';
+    b.forEach(x => (bin += String.fromCharCode(x)));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const nameDec = t => {
+    const bin = atob(t.replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+  };
+  NS.resultCode = function (testCode, marks, name) {
+    const spec = NS.readTestCode(testCode);
+    if (!spec) return null;
+    const used = marks.replace(/-+$/, '');
+    let packed = '';
+    for (let i = 0; i < used.length; i += 3) {
+      let v = 0;
+      for (let k = 0; k < 3; k++) v = v * 4 + Math.max(0, MARK.indexOf(used[i + k] || '-'));
+      packed += B64[v];
+    }
+    const nm = String(name || '')
+      .trim()
+      .slice(0, 40);
+    return `EITR1.${testCode}.${packed}${B64[sum64(testCode.replace(/-/g, '') + packed)]}${nm ? '.' + nameEnc(nm) : ''}`;
+  };
+  // a result code → { code, spec, marks, name, score, correct, wrong, skipped, last }, or null
+  NS.readResultCode = function (str) {
+    const m = /^EITR1\.([A-Za-z0-9-]+)\.([A-Za-z0-9_-]+?)(?:\.([A-Za-z0-9_-]+))?$/.exec(String(str || '').trim());
+    if (!m) return null;
+    const spec = NS.readTestCode(m[1]);
+    if (!spec) return null;
+    const n = spec.cols.length * 20,
+      len = Math.ceil(n / 3);
+    const used = m[2].length - 1;
+    if (used > len) return null;
+    const packed = m[2].slice(0, used);
+    if (B64[sum64(m[1].replace(/-/g, '') + packed)] !== m[2][used]) return null;
+    let marks = '';
+    for (const ch of packed) {
+      const v = B64.indexOf(ch);
+      marks += MARK[(v >> 4) & 3] + MARK[(v >> 2) & 3] + MARK[v & 3];
+    }
+    marks = marks.padEnd(n, '-').slice(0, n);
+    let name = '';
+    if (m[3])
+      try {
+        name = nameDec(m[3]).slice(0, 40);
+      } catch (e) {
+        return null;
+      }
+    const c = ch => [...marks].filter(x => x === ch).length;
+    const correct = c('o'),
+      wrong = c('x'),
+      skipped = c('s');
+    return {
+      code: m[1].toUpperCase(),
+      spec,
+      marks,
+      name,
+      correct,
+      wrong,
+      skipped,
+      score: 5 * correct - 4 * (wrong + skipped),
+      last: marks.replace(/-+$/, '').length,
+    };
+  };
   NS.testCode = function (lv, cols, seed, diff = 'contest') {
     let s = '';
     for (let i = 0; i < 4; i++) s = ALPH[(seed >> (5 * i)) & 31] + s;
@@ -615,9 +691,9 @@
   // Every load and every progress code passes through here, so this is also the saved format. Anything
   // unknown, malformed or out of range is dropped rather than trusted:
   //   { v: 1, level: 'ms' | 'hs', settings: { theme, tsize, contrast, font, motion, pad, pdiff, tdiff, pbeh,
-  //     plen, arith, names }, levels: { ms: L, hs: L } }
+  //     plen, arith, names, tname (name on result codes) }, levels: { ms: L, hs: L } }
   //   L.tricks[id]  { att: last 30 tries as [right 0/1, ms, difficulty index if not Contest], n, ok, lesson }
-  //   L.tests[]     { t, kind 'full'|'col', col, code, score, correct, wrong, skipped, last,
+  //   L.tests[]     { t, kind 'full'|'col', col, code, score, correct, wrong, skipped, last, paper (scored from paper),
   //                   m: one letter per problem o/x/s/- (right, wrong, skipped, not reached),
   //                   bt: per block of 20 [seconds, answers] }   (last 200)
   //   L.days        { 'YYYY-MM-DD': problems that day }
@@ -633,6 +709,7 @@
     const st = obj(d.settings);
     if (['system', 'light', 'dark'].includes(st.theme)) out.settings.theme = st.theme;
     if (typeof st.names === 'boolean') out.settings.names = st.names;
+    if (typeof st.tname === 'string' && st.tname.trim()) out.settings.tname = st.tname.trim().slice(0, 40);
     const dids = NS.DIFFS.map(x => x.id);
     if (st.pdiff === 'auto' || dids.includes(st.pdiff)) out.settings.pdiff = st.pdiff;
     if (dids.includes(st.tdiff)) out.settings.tdiff = st.tdiff;
@@ -677,6 +754,7 @@
           last: num(t.last),
           ...(typeof t.code === 'string' && NS.readTestCode(t.code) ? { code: t.code } : {}),
           ...(typeof t.m === 'string' && /^[oxs-]{1,80}$/.test(t.m) ? { m: t.m } : {}),
+          ...(t.paper ? { paper: 1 } : {}),
           ...(Array.isArray(t.bt) && t.bt.length <= 4 && t.bt.every(b => Array.isArray(b) && b.length === 2)
             ? { bt: t.bt.map(b => [Math.round(num(b[0])), Math.round(num(b[1]))]) }
             : {}),

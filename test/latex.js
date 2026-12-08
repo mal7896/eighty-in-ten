@@ -30,7 +30,7 @@ function check(id, src, opts) {
   }
   // text left outside math that looks like a variable or LaTeX command
   const textOnly = html
-    .replace(/<span class="katex">[\s\S]*?<\/span><\/span><\/span>(<\/span>)*/g, ' ')
+    .replace(/<span class="katex"[^>]*>[\s\S]*?<\/span><\/span><\/span>(<\/span>)*/g, ' ')
     .replace(/<[^>]+>/g, ' ');
   const bad = textOnly.match(/(^|[\s(])([abcdpqmuvw]|frac|sqrt|cdot)(?=[\s),.:;]|$)|\\[a-z]+/);
   if (bad && !/\b(a|A)\s+[a-z]/.test(textOnly.slice(Math.max(0, bad.index - 1), bad.index + 12))) {

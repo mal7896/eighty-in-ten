@@ -825,6 +825,8 @@ for (const g of NS.GENS) {
             bad(g, lv, seed, 'decimal requested for non-terminating value', out);
             continue;
           }
+          // the same answers typed with spaces around the fraction bar or after the minus sign
+          for (const f of forms.slice()) if (f && /\//.test(f)) forms.push(f.replace('/', ' / ').replace(/^-/, '- '));
           for (const f of forms)
             if (f !== null && !a.est && !NS.check(a, f).ok)
               bad(g, lv, seed, `key form "${f}" rejected: ${JSON.stringify(NS.check(a, f))}`, out);

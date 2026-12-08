@@ -101,7 +101,7 @@ self.addEventListener('fetch', e => {
           hit =>
             hit ||
             fetch(req).then(res => {
-              if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+              if (res.status === 200 || res.type === 'opaque') c.put(req, res.clone()).catch(() => null);
               return res;
             })
         )
@@ -114,9 +114,13 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(req)
         .then(res => {
-          if (res.ok) {
+          // only whole files: a PDF viewer may ask for pieces (206), which can't be saved
+          if (res.status === 200) {
             const copy = res.clone();
-            caches.open(PAGES).then(c => c.put(req, copy));
+            caches
+              .open(PAGES)
+              .then(c => c.put(req, copy))
+              .catch(() => null);
           }
           return res;
         })

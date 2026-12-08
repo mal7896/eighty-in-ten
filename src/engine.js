@@ -180,6 +180,51 @@
     return NS.makeProblem(g.id, lv, seed, diff);
   };
 
+  // The 20 problems on worksheet `sheet` (1, 2, …) of a trick: ten at warm-up level, then ten at contest level.
+  // Each sheet takes the next ten from two lists of different problems, so a sheet doesn't repeat an earlier one
+  // until the trick runs out of new problems. After that the sheets cycle through everything the trick has.
+  NS.worksheetProblems = function (trick, lv, sheet) {
+    const base = [...trick].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+    const need = sheet * 10;
+    const seen = new Set();
+    // `main`: the list's share is ten a sheet. Hard problems are only drawn on when the other two run out.
+    const lists = [
+      { diff: 'warmup', salt: 0, main: true, out: [], dry: 0 },
+      { diff: 'contest', salt: 104729, main: true, out: [], dry: 0 },
+      { diff: 'hard', salt: 209459, main: false, out: [], dry: 0 },
+    ];
+    const total = () => lists.reduce((t, x) => t + x.out.length, 0);
+    // 300 tries in a row with nothing new: that list has run out, and the others make up the difference
+    const open = x =>
+      x.dry < 300 &&
+      ((x.main && x.out.length < need) || (lists.some(y => y.main && y.dry >= 300) && total() < 2 * need));
+    for (let k = 0; lists.some(open); k++) {
+      for (const x of lists) {
+        if (!open(x)) continue;
+        const p = NS.problemForTrick(trick, lv, (base + k * 7919 + x.salt) >>> 0, null, x.diff);
+        if (seen.has(p.p.h)) {
+          x.dry++;
+        } else {
+          seen.add(p.p.h);
+          x.out.push(p);
+          x.dry = 0;
+        }
+      }
+    }
+    const [easy, mid, hard] = lists.map(x => x.out);
+    let picked;
+    if (easy.length >= need && mid.length >= need) {
+      picked = [...easy.slice(need - 10), ...mid.slice(need - 10)];
+    } else {
+      const all = [...easy, ...mid, ...hard];
+      const start = ((sheet - 1) * 20) % all.length;
+      const take = new Set(Array.from({ length: Math.min(20, all.length) }, (_, j) => (start + j) % all.length));
+      picked = all.filter((_, i) => take.has(i));
+    }
+    picked.forEach((p, i) => (p.n = i + 1));
+    return picked;
+  };
+
   /* ---------- contest test: 80 problems, every 10th an estimate ---------- */
   NS.buildTest = function (lv, seed, cols = [1, 2, 3, 4], diff = 'contest') {
     const di = NS.diffIdx(diff);
@@ -572,7 +617,8 @@
     load() {
       let d = null;
       try {
-        d = JSON.parse(localStorage.getItem(KEY) || 'null');
+        // the same cleaning a progress code gets: drops anything damaged or retired, and caps the lists
+        d = NS.cleanProgress(JSON.parse(localStorage.getItem(KEY) || 'null'));
       } catch (e) {
         d = null;
       }

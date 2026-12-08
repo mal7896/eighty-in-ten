@@ -40,6 +40,7 @@ node test/latex.js        # every prompt, step and lesson renders
 node test/memo.js
 node test/goal.js         # goal plan: score math, best blocks, points ranking
 node test/team.js         # result codes: round trips, scores, typo detection
+node test/worksheets.js   # every worksheet has 20 different problems
 node test/transfer.js
 node test/difficulty.js   # difficulty levels: ordering, variety, and match to real tests (test/real_profile.json)
 python3 test/e2e.py       # browser run-through (needs Playwright + Chrome)

@@ -11,7 +11,12 @@ const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const r = new NS.Rng(7);
 for (let k = 0; k < 400; k++) {
   const full = k % 3 !== 0;
-  const code = NS.testCode(k % 2 ? 'hs' : 'ms', full ? [1, 2, 3, 4] : [1 + (k % 4)], 1000 + k, ['warmup', 'contest', 'hard', 'super'][k % 4]);
+  const code = NS.testCode(
+    k % 2 ? 'hs' : 'ms',
+    full ? [1, 2, 3, 4] : [1 + (k % 4)],
+    1000 + k,
+    ['warmup', 'contest', 'hard', 'super'][k % 4]
+  );
   const n = full ? 80 : 20,
     last = r.int(0, n);
   let marks = '';

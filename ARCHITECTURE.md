@@ -56,6 +56,13 @@ them by how much work they take (`NS.workScore`: digits in, digits out, fraction
 from the band for that difficulty, level and column. The bands were fitted to real tests
 (`test/real_profile.json`, checked by `test/difficulty.js`).
 
+### Worksheets
+
+`NS.worksheetProblems(trick, lv, sheet)` gives a worksheet's 20 problems: ten warm-up, then ten contest. Each
+sheet takes the next ten from two lists of different problems, so sheet 2 repeats nothing from sheet 1 unless
+the trick has fewer than about 40 problems in all. Then the sheets cycle through all of them, drawing on hard
+problems too.
+
 ### Tests and codes
 
 `NS.buildTest(lv, seed, cols, diff)` builds 80 problems (or one block of 20) in contest order. It picks
@@ -120,6 +127,7 @@ The claude.ai artifact (`dist/index.html`) is the same app without those site-on
 | `node test/latex.js` | every prompt, step and lesson typesets |
 | `node test/memo.js` | every Memorize card |
 | `node test/goal.js` | the goal plan's math |
+| `node test/worksheets.js` | every trick's worksheets have 20 different problems and don't repeat when they can avoid it |
 | `node test/team.js` | result codes round-trip, score correctly, catch typos and refuse bad codes |
 | `node test/transfer.js` | progress codes round-trip and bad ones are refused |
 | `node test/difficulty.js` | difficulty ordering, variety, and match to real tests |

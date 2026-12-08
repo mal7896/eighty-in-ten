@@ -951,7 +951,13 @@ NS.ans = {
 
 /* ---------- parse a student's typed answer ---------- */
 NS.parseInput = function (raw) {
-  let s = String(raw).trim().replace(/[−–—]/g, '-').replace(/\s+/g, ' ').replace(/,/g, '');
+  let s = String(raw)
+    .trim()
+    .replace(/[−–—]/g, '-')
+    .replace(/\s+/g, ' ')
+    .replace(/,/g, '')
+    .replace(/ ?\/ ?/g, '/') // "3 / 4" is 3/4
+    .replace(/^- /, '-'); // "- 5" is −5
   if (s === '') return { kind: 'empty' };
   s = s.replace(/^\$/, '').replace(/%$/, '').trim();
   // mixed number: "-3 1/4" or "3_1/4"

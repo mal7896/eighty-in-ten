@@ -1103,7 +1103,7 @@
               .join('')}</tbody></table></div></div>`
           : ''
       }
-      ${misses.length ? `<div class="card"><h3>${arith ? 'Misses' : 'Misses, with the shortcut'}</h3><div class="stack" style="margin-top:10px;gap:0">${misses.map((x, i) => `<details style="border-top:1px solid var(--line);padding:10px 0" ${i === 0 ? 'open' : ''}><summary style="cursor:pointer"><span>${R(x.p.p.h)}</span> <span class="faint small">you wrote</span> <span class="m" style="color:var(--bad)">${x.given ? esc(x.given) : '—'}</span> <span class="faint small">· answer</span> <span class="m">${R(NS.keyHtml(x.p.a), true)}</span></summary><ol class="steps" style="margin-top:10px">${x.p.steps.map(t => `<li>${R(t, true)}</li>`).join('')}</ol></details>`).join('')}</div></div>` : ''}
+      ${misses.length ? `<div class="card"><h3>${arith ? 'Misses' : 'Misses, with the shortcut'}</h3><div class="stack" style="margin-top:10px;gap:0">${misses.map((x, i) => `<details style="border-top:1px solid var(--line);padding:10px 0" ${i === 0 ? 'open' : ''}><summary style="cursor:pointer"><span>${R(x.p.p.h)}</span> <span class="faint small">you wrote</span> <span class="m" style="color:var(--bad)">${x.given ? esc(x.given) : '—'}</span>&ensp;<span class="faint small">answer</span> <span class="m">${R(NS.keyHtml(x.p.a), true)}</span></summary><ol class="steps" style="margin-top:10px">${x.p.steps.map(t => `<li>${R(t, true)}</li>`).join('')}</ol></details>`).join('')}</div></div>` : ''}
     </div>`;
     $('[data-act="again"]').focus();
   }
@@ -1402,7 +1402,9 @@
       <div id="teamout">${state.teamIn ? teamTables(state.teamIn) : ''}</div>`;
   }
   function teamTables(text) {
-    const tokens = text.split(/[\s,;]+/).filter(Boolean);
+    const all = text.split(/[\s,;]+/).filter(Boolean);
+    const tokens = [...new Set(all)]; // the same code pasted twice counts once
+    const repeats = all.length - tokens.length;
     const groups = new Map(),
       bad = [];
     for (const t of tokens) {
@@ -1447,6 +1449,9 @@
       out.join('') +
       (bad.length
         ? `<p class="small faint" style="margin-top:14px">${bad.length === 1 ? 'One code' : `${bad.length} codes`} couldn’t be read: ${bad.map(b => `<span class="mono">${esc(b.length > 24 ? b.slice(0, 24) + '…' : b)}</span>`).join(', ')}. A code may have been cut off when it was copied.</p>`
+        : '') +
+      (repeats
+        ? `<p class="small faint" style="margin-top:8px">${repeats === 1 ? 'One code was' : `${repeats} codes were`} pasted more than once and counted once.</p>`
         : '')
     );
   }
@@ -1672,6 +1677,7 @@
           }
         : {}),
     });
+    if (L().tests.length > 200) L().tests.shift(); // the newest 200, as kept by NS.cleanProgress
     const day = NS.today();
     L().days[day] = (L().days[day] || 0) + 1;
     S.save();
@@ -1947,25 +1953,15 @@
       return;
     }
     const L = lvls.includes(lvArg) ? lvArg : lvls.includes(lv()) ? lv() : lvls[0];
-    const sheet = Math.max(1, parseInt(nArg, 10) || 1);
-    const base = [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) ^ ((sheet * 2654435761) >>> 0);
-    const probs = [];
-    const seen = new Set();
-    for (let i = 0, k = 0; probs.length < 20 && k < 400; k++) {
-      const p = NS.problemForTrick(id, L, (base + k * 7919) >>> 0, null, probs.length < 10 ? 'warmup' : 'contest');
-      const sig = p.p.h;
-      if (seen.has(sig)) continue;
-      seen.add(sig);
-      p.n = ++i;
-      probs.push(p);
-    }
+    const sheet = Math.min(99, Math.max(1, parseInt(nArg, 10) || 1));
+    const probs = NS.worksheetProblems(id, L, sheet);
     const title = NS.rich(t.title, true),
       lvShort = L === 'hs' ? 'HS' : 'MS';
     const head = uilHead(`${lvShort} • Worksheet: ${title} • Sheet ${sheet}`, probs.length, false);
     const key = uilKey(`Number Sense Answer Key ${lvShort} • Worksheet: ${title} • Sheet ${sheet}`);
     main.innerHTML = `<div class="noprint"><button class="back" data-go="t" data-arg="${id}">${IC.left} ${NS.rich(t.title)}</button>
       <header class="pagehead" style="margin-top:10px"><h1>Print a worksheet</h1><p class="lede">Twenty ${L === 'hs' ? 'high school' : 'middle school'} problems on ${NS.rich(t.title, true)}, laid out like a UIL test sheet on letter paper (warm-up first, contest level from problem 11), with the answer key on the second page.</p></header>
-      <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button><button class="btn ghost" data-go="ws" data-arg="${id}-${L}-${sheet + 1}">Another sheet</button>${lvls.length > 1 ? `<button class="btn ghost" data-go="ws" data-arg="${id}-${L === 'hs' ? 'ms' : 'hs'}-${sheet}">${L === 'hs' ? 'Middle' : 'High'} school version</button>` : ''}</div>
+      <div class="row" style="margin-bottom:8px"><button class="btn" data-act="doPrint">Print</button>${sheet < 99 ? `<button class="btn ghost" data-go="ws" data-arg="${id}-${L}-${sheet + 1}">Another sheet</button>` : ''}${lvls.length > 1 ? `<button class="btn ghost" data-go="ws" data-arg="${id}-${L === 'hs' ? 'ms' : 'hs'}-${sheet}">${L === 'hs' ? 'Middle' : 'High'} school version</button>` : ''}</div>
       <p class="faint small">The answer key is the second page, so you can print page 1 alone. If the Print button does nothing, use your browser’s Print command (Ctrl+P, or ⌘P on a Mac).</p></div>
       <div class="paper" id="paper"><section class="upage up1">${head}<div class="ucols"><div class="ucl"></div><div class="ucr"></div></div></section>${key}</div>`;
     state.printSpec = null;
@@ -2359,7 +2355,7 @@
       .filter(id => tricks[id] && tricks[id].n)
       .map(id => ({ id, st: NS.trickStatus(id, l), t: tricks[id] }));
     main.innerHTML = `<header class="pagehead"><p class="eyebrow">${LV[l]}</p><h1>Progress</h1></header>
-      <div class="stats4"><div><b>${total}</b><span>problems answered</span></div><div><b>${total ? Math.round((ok / total) * 100) + '%' : '—'}</b><span>accuracy</span></div><div><b>${NS.streak(l)}</b><span>day streak</span></div><div><b>${L().tests.length}</b><span>tests taken</span></div></div>
+      <div class="stats4"><div><b>${total}</b><span>problems answered</span></div><div><b>${total ? Math.round((ok / total) * 100) + '%' : '—'}</b><span>accuracy</span></div><div><b>${NS.streak(l)}</b><span>day streak</span></div><div><b>${L().tests.length >= 200 ? '200+' : L().tests.length}</b><span>tests taken</span></div></div>
       <div class="sect" id="goal">${goalHtml(l, false)}</div>
       <div class="sect"><div class="sect-h"><h2>Full test scores</h2></div>${
         fulls.length
@@ -3247,6 +3243,21 @@
       renderSession();
       setNav('practice');
       state.view = 'practice';
+      return;
+    }
+    // Back (or any other way off the page) during a test: stay on the test and ask first, as the × button does.
+    // Otherwise the test would keep running out of sight, with the menus still hidden.
+    if (state.test && !state.test.done && location.hash !== '#test') {
+      const to = location.hash.slice(1) || 'home';
+      try {
+        history.replaceState(null, '', location.pathname + location.search + '#test');
+      } catch (e) {
+        /* the address shows the other page, but the test stays on screen */
+      }
+      confirmBar('Leave this test? Your answers will be lost.', 'Leave test', () => {
+        stopTest();
+        go(to);
+      });
       return;
     }
     if (location.hash === '#test' && state.test && !state.test.done) {

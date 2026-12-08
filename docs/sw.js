@@ -1,7 +1,7 @@
 // Offline copy of Eighty in Ten. build.py writes this file into docs/ with a new version for every release.
 // The app page and icons are saved on install and served from the saved copy, so the site opens with no
 // connection. A new release installs in the background and waits; the page offers a reload to switch to it.
-const VERSION = '2959940011';
+const VERSION = '82ff580709';
 const APP = 'eit-app-' + VERSION;
 const EXT = 'eit-ext'; // KaTeX and the fonts, from cdnjs and Google Fonts
 const EXTRA = ["https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js", "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap", "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap", "https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap", "https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap", "https://fonts.googleapis.com/css2?family=Tinos:wght@400;700&display=swap"];
@@ -101,7 +101,7 @@ self.addEventListener('fetch', e => {
           hit =>
             hit ||
             fetch(req).then(res => {
-              if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+              if (res.status === 200 || res.type === 'opaque') c.put(req, res.clone()).catch(() => null);
               return res;
             })
         )
@@ -114,9 +114,13 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(req)
         .then(res => {
-          if (res.ok) {
+          // only whole files: a PDF viewer may ask for pieces (206), which can't be saved
+          if (res.status === 200) {
             const copy = res.clone();
-            caches.open(PAGES).then(c => c.put(req, copy));
+            caches
+              .open(PAGES)
+              .then(c => c.put(req, copy))
+              .catch(() => null);
           }
           return res;
         })

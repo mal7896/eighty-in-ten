@@ -127,7 +127,7 @@
     trick: 'fourConsecutive',
     col: { ms: 3, hs: 3 },
     gen(r) {
-      const n = r.int(3, 20);
+      const n = r.int(2, 25);
       const v = n * n + 3 * n + 1;
       return {
         p: H.cat(H.sqrt(`${n} × ${n + 1} × ${n + 2} × ${n + 3} + 1`), ' ='),
@@ -204,7 +204,7 @@
     trick: 'factorialTrick',
     col: { ms: 0, hs: 3 },
     gen(r) {
-      const n = r.int(5, 12);
+      const n = r.int(4, 15);
       const plus = r.chance(0.5);
       const v = q(n).add(q(plus ? 1 : -1, n - 1));
       return {

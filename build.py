@@ -1,8 +1,17 @@
+# Builds Eighty in Ten from src/ into three copies of one self-contained page, then the static site around it:
+#   dist/index.html    the claude.ai artifact (KaTeX loaded from cdnjs, fonts from Google Fonts)
+#   dist/preview.html  the same page with KaTeX inlined and a document skeleton, for local tests (test/*.py)
+#   docs/              the GitHub Pages site: the app page with search-engine tags, icons, the trick and
+#                      practice-test pages and sitemap (tools/site.js), and the offline service worker (sw.js)
+# Run: python3 build.py   (needs vendor/node_modules for KaTeX: cd vendor && npm install)
 import pathlib, re, base64
 root = pathlib.Path(__file__).parent
+# the scripts, in load order: core first (it creates NS), then every generator, the lessons, the engine
+# (which indexes the generators and lessons), memorize, and the app last
 order = ['core.js','gens_mult.js','gens_frac.js','gens_nt.js','gens_alg.js','gens_geo.js','gens_misc.js','gens_calc.js','gens_est.js','gens_more.js','gens_uil.js','gens_uil2.js', 'gens_ms.js', 'gens_new.js','tricks.js','engine.js','memo.js','app.js']
 js = '\n'.join((root/'src'/f).read_text() for f in order)
 css = (root/'src'/'style.css').read_text()
+# KaTeX's stylesheet, with the fonts the app uses inlined as data URIs (the rest are dropped to save space)
 kdir = root/'vendor'/'node_modules'/'katex'/'dist'
 kcss = (kdir/'katex.min.css').read_text()
 keep = ('KaTeX_AMS', 'KaTeX_Main', 'KaTeX_Math', 'KaTeX_Size1', 'KaTeX_Size2', 'KaTeX_Size3', 'KaTeX_Size4')
@@ -15,8 +24,11 @@ def face(m):
     return re.sub(r'src:[^}]+', 'src:url(data:font/woff2;base64,' + data + ') format("woff2")', block).replace('font-display:block', 'font-display:swap')
 kcss = re.sub(r'@font-face\{[^}]+\}', face, kcss)
 kjs_local = (kdir/'katex.min.js').read_text()
+# Google Fonts: Source Serif 4 (headings), Source Sans 3 (text), Atkinson Hyperlegible and its mono (the
+# readable-font setting and answer boxes), Tinos (Times-compatible, for the printed UIL sheets)
 fonts = ['family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700', 'family=Source+Sans+3:wght@400;600;700', 'family=Atkinson+Hyperlegible+Mono:wght@400;600', 'family=Tinos:wght@400;700', 'family=Atkinson+Hyperlegible:wght@400;700']
 links = '\n'.join(f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?{f}&display=swap">' for f in fonts)
+# the page body the artifact publisher wraps in its own skeleton: title, fonts, styles, KaTeX, the app
 html = f'''<title>Eighty in Ten</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Learn and drill the shortcuts for TMSCA and UIL Number Sense, middle school and high school.">
@@ -46,6 +58,7 @@ skel = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="v
 # plus files that must sit at the site root, such as the Google Search Console verification file (src/public)
 for d in ('icons', 'public'):
     for f in (root/'src'/d).iterdir(): (root/'docs'/f.name).write_bytes(f.read_bytes())
+# the site's address, used in canonical links, social tags and the sitemap; change it here if the site moves
 SITE_URL = 'https://mal7896.github.io/eighty-in-ten/'
 seo = f'''<title>Free UIL &amp; TMSCA Number Sense Practice Tests and Tricks | Eighty in Ten</title>
 <meta name="description" content="Free UIL and TMSCA Number Sense practice: full 80-problem practice tests to take online or print, a lesson on every trick, and timed drills for middle school and high school.">
@@ -55,13 +68,14 @@ seo = f'''<title>Free UIL &amp; TMSCA Number Sense Practice Tests and Tricks | E
 <script type="application/ld+json">{{"@context":"https://schema.org","@type":"WebApplication","name":"Eighty in Ten","url":"{SITE_URL}","applicationCategory":"EducationalApplication","operatingSystem":"Any","description":"Free practice for UIL and TMSCA Number Sense: full practice tests, lessons on every trick, and timed drills.","educationalLevel":["Middle school","High school"],"offers":{{"@type":"Offer","price":"0","priceCurrency":"USD"}}}}</script>
 <script>window.EIT_SITE = 1</script>'''
 noscript = '''<noscript><h1>Free UIL and TMSCA Number Sense practice</h1><p>Eighty in Ten has full 80-problem practice tests, a lesson on every Number Sense trick, and timed drills for middle school and high school. The practice app needs JavaScript; the lessons and printable tests work without it.</p><p><a href="tricks/">Every Number Sense trick</a> · <a href="practice-tests/">Printable practice tests</a></p></noscript>'''
+# the GitHub copy swaps the artifact's short title and description for the search-friendly ones above
 docs_html = html.replace('<title>Eighty in Ten</title>\n', '', 1)
 docs_html = re.sub(r'<meta name="description"[^>]*>\n', '', docs_html, count=1)
 (root/'docs'/'index.html').write_text(skel.replace('</head>', seo + '</head>') + noscript + docs_html + '</body></html>')
 # the trick, practice-test and sitemap pages
 import subprocess
 subprocess.run(['node', str(root/'tools'/'site.js'), SITE_URL], check=True)
-(root/'docs'/'.nojekyll').write_text('')
+(root/'docs'/'.nojekyll').write_text('')  # serve files as they are, without GitHub's Jekyll step
 # the offline copy: a new version for every change to the app page, so phones pick up each release
 import hashlib, json
 ver = hashlib.sha1((root/'docs'/'index.html').read_bytes()).hexdigest()[:10]

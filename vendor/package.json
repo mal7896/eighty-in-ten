@@ -1,15 +1,14 @@
 {
   "name": "vendor",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
+  "description": "Libraries used to build and check Eighty in Ten. KaTeX is bundled into the page; Prettier formats the code; esbuild checks that a cleanup changed only comments and whitespace (tools/samecode.js).",
   "author": "",
   "license": "ISC",
   "dependencies": {
     "katex": "^0.16.9"
+  },
+  "devDependencies": {
+    "esbuild": "0.23.1",
+    "prettier": "3.3.3"
   }
 }

@@ -1,4 +1,6 @@
-# Prints the tests listed in tools/tests.json to PDF, through the app's own print view.
+# Prints the practice tests listed in tools/tests.json, and a worksheet for every trick at each level
+# (listed in tools/worksheets.json, which tools/site.js writes), to PDF through the app's own print view.
+# Each page is checked to fit before it's saved.
 # Run after build.py, then run build.py again so the sitemap lists them:
 #   python3 tools/pdfs.py && python3 build.py
 import asyncio, json, pathlib

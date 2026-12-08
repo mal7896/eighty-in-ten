@@ -6,15 +6,19 @@ A study site for TMSCA and UIL Number Sense, middle school and high school: less
 
 ## Layout
 
+For how the parts fit together, see [ARCHITECTURE.md](ARCHITECTURE.md). For adding problem types or lessons, formatting, and checks before publishing, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+
 | Path | What it is |
 | --- | --- |
 | `src/` | Source: `core.js` (exact fractions, rendering), `gens_*.js` (problem generators; `gens_new.js` has the newest types), `tricks.js` (lessons), `engine.js` (tests, codes, progress), `memo.js` (Memorize), `app.js` (interface), `style.css` |
 | `build.py` | Bundles `src/` into one HTML page, then runs `tools/site.js` |
 | `docs/` | The built site that GitHub Pages serves: the app (`index.html`), a page for every trick (`tricks/`), the practice-test page with printable PDFs (`practice-tests/`), `sitemap.xml` and the icons |
-| `tools/` | `site.js` writes the trick and practice-test pages and the sitemap; `pdfs.py` prints the tests in `tests.json` to PDF |
+| `tools/` | `site.js` writes the trick and practice-test pages and the sitemap; `pdfs.py` prints the practice tests (`tests.json`) and worksheets to PDF; `sw.js` is the offline service worker; `samecode.js` checks a cleanup changed only comments and formatting |
 | `src/icons/`, `src/public/` | Icons, and files that must sit at the site root (the Google Search Console check file); copied into `docs/` |
 | `dist/` | Other build outputs (artifact page and a local preview) |
-| `test/` | Checks: every generator against independent answers, KaTeX rendering, Memorize, progress transfer, and a browser run-through |
+| `test/` | Checks: every generator against independent answers, KaTeX rendering, Memorize, goal plans, progress transfer, difficulty, and browser run-throughs |
+| `vendor/` | KaTeX, plus Prettier and esbuild for formatting and the `samecode.js` check (`npm install` here) |
 
 ## Build
 

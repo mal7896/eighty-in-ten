@@ -1,6 +1,7 @@
 // Builds the pages search engines can read: a page for every trick, the trick index,
 // the practice-test page and the sitemap. Run by build.py: node tools/site.js <site url>
-const fs = require('fs'), path = require('path');
+const fs = require('fs'),
+  path = require('path');
 const NS = require('../test/load')({ katex: require('../vendor/node_modules/katex') });
 const BASE = process.argv[2] || 'https://mal7896.github.io/eighty-in-ten/';
 const DOCS = path.join(__dirname, '..', 'docs');
@@ -9,19 +10,48 @@ const esc = NS.esc;
 const LV = { ms: 'Middle school', hs: 'High school' };
 const COLR = { 1: '1–20', 2: '21–40', 3: '41–60', 4: '61–80' };
 const R = s => NS.render(s, { display: true });
-const plain = s => String(s).replace(/\$([^$]+)\$/g, (m0, l) => NS.latexText(l)).replace(/\s+/g, ' ').trim();
-const slugOf = s => plain(s).toLowerCase().replace(/[′'’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const plain = s =>
+  String(s)
+    .replace(/\$([^$]+)\$/g, (m0, l) => NS.latexText(l))
+    .replace(/\s+/g, ' ')
+    .trim();
+const slugOf = s =>
+  plain(s)
+    .toLowerCase()
+    .replace(/[′'’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
 // tricks whose titles are formulas get worded addresses
-const SLUG = { squareMultiples: 'a-squared-plus-ka-squared', aab: 'a-times-a-over-b', aOverB: 'a-over-b-plus-b-over-a', twoAB: 'a-squared-plus-b-squared-minus-a-minus-b-squared', fractionChain: 'one-over-a-plus-one-over-ab-chains', factorialTrick: 'factorial-fractions' };
+const SLUG = {
+  squareMultiples: 'a-squared-plus-ka-squared',
+  aab: 'a-times-a-over-b',
+  aOverB: 'a-over-b-plus-b-over-a',
+  twoAB: 'a-squared-plus-b-squared-minus-a-minus-b-squared',
+  fractionChain: 'one-over-a-plus-one-over-ab-chains',
+  factorialTrick: 'factorial-fractions',
+};
 const today = new Date().toISOString().slice(0, 10);
 
 /* ---------- the tricks, both levels ---------- */
 const order = [...new Set([...NS.tricksFor('ms'), ...NS.tricksFor('hs')])];
 const T = order.map(id => {
-  const t = NS.TRICKS[id]; const lvs = ['ms', 'hs'].filter(l => NS.tricksFor(l).includes(id));
-  return { id, t, lvs, slug: SLUG[id] || slugOf(t.title), cols: Object.fromEntries(lvs.map(l => [l, NS.trickCol(id, l)])) };
+  const t = NS.TRICKS[id];
+  const lvs = ['ms', 'hs'].filter(l => NS.tricksFor(l).includes(id));
+  return {
+    id,
+    t,
+    lvs,
+    slug: SLUG[id] || slugOf(t.title),
+    cols: Object.fromEntries(lvs.map(l => [l, NS.trickCol(id, l)])),
+  };
 });
-{ const seen = new Map(); T.forEach(x => { if (seen.has(x.slug)) x.slug += '-' + x.id.toLowerCase(); seen.set(x.slug, 1); }); }
+{
+  const seen = new Map();
+  T.forEach(x => {
+    if (seen.has(x.slug)) x.slug += '-' + x.id.toLowerCase();
+    seen.set(x.slug, 1);
+  });
+}
 const BY = Object.fromEntries(T.map(x => [x.id, x]));
 const where = x => x.lvs.map(l => `${LV[l]}: problems ${COLR[x.cols[l]]}`);
 
@@ -51,36 +81,54 @@ ${body}
 <footer class="foot"><div class="wrap">Eighty in Ten is a free study site for UIL and TMSCA Number Sense. It isn’t affiliated with UIL or TMSCA. Tricks are drawn from <a href="https://bryantheath.com/files/2018/04/Heath_NSTricks_revA.pdf">Bryant Heath’s Number Sense Tricks</a> and <a href="https://www.math-magic.org">Math Magic</a>; problem order follows the <a href="https://www.uiltexas.org/academics/stem/number-sense">UIL sequence chart</a>. For real past tests, see <a href="https://www.uiltexas.org/academics/page/high-school-academic-study-materials">UIL’s study materials</a>.</div></footer>
 </body></html>
 `;
-  const out = path.join(DOCS, file); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, html);
+  const out = path.join(DOCS, file);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, html);
 }
 
 /* ---------- a problem, its blank and its answer ---------- */
 const LB = '\u0001\\underline{\\phantom{0000}}\u0002';
 function probHtml(p, showAns) {
   // a blank inside the problem is the answer blank, as in the print view; one at the very end is just the usual blank
-  let h = p.p.h; let blank = true;
-  if (h.includes(LB)) { const t = h.trimEnd(); if (t.endsWith(LB)) h = t.slice(0, -LB.length); else { blank = false; h = h.split(LB).join('\u0001\\underline{\\phantom{00000000}}\u0002'); } }
+  let h = p.p.h;
+  let blank = true;
+  if (h.includes(LB)) {
+    const t = h.trimEnd();
+    if (t.endsWith(LB)) h = t.slice(0, -LB.length);
+    else {
+      blank = false;
+      h = h.split(LB).join('\u0001\\underline{\\phantom{00000000}}\u0002');
+    }
+  }
   const tail = `${p.pre ? esc(p.pre) : ''}${blank ? '<span class="blank"></span>' : ''}${p.suffix ? ' ' + esc(p.suffix) : ''}`;
   return `<div class="prob">${p.est ? '* ' : ''}${R(h)} ${tail}</div>${showAns ? `<p class="small" style="margin:6px 0 0">Answer: <span class="ans">${R(NS.keyHtml(p.a))}</span>${p.est ? ' <span class="faint">(integers in this range count)</span>' : ''}</p>` : ''}`;
 }
-const answerDetails = p => `<details><summary>Show the answer</summary><p class="small" style="margin:6px 0 0"><span class="ans">${R(NS.keyHtml(p.a))}</span>${p.est ? ' <span class="faint">(integers in this range count)</span>' : ''}</p>${p.steps && p.steps.length ? `<ol class="steps">${p.steps.map(s => `<li>${R(s)}</li>`).join('')}</ol>` : ''}</details>`;
+const answerDetails = p =>
+  `<details><summary>Show the answer</summary><p class="small" style="margin:6px 0 0"><span class="ans">${R(NS.keyHtml(p.a))}</span>${p.est ? ' <span class="faint">(integers in this range count)</span>' : ''}</p>${p.steps && p.steps.length ? `<ol class="steps">${p.steps.map(s => `<li>${R(s)}</li>`).join('')}</ol>` : ''}</details>`;
 
 /* ---------- one page per trick ---------- */
 const urls = [{ loc: '', pri: '1.0' }];
 T.forEach((x, i) => {
-  const { id, t, lvs } = x; const lvl = lvs[0];
+  const { id, t, lvs } = x;
+  const lvl = lvs[0];
   const ex = NS.problemForTrick(id, lvl, 9101);
-  const tries = [0, 1, 2, 3].map(k => NS.problemForTrick(id, lvs[k % lvs.length], 5003 + k * 7919, null, k < 2 ? 'warmup' : 'contest'));
+  const tries = [0, 1, 2, 3].map(k =>
+    NS.problemForTrick(id, lvs[k % lvs.length], 5003 + k * 7919, null, k < 2 ? 'warmup' : 'contest')
+  );
   const unit = NS.UNITS.find(u => u.id === t.unit);
   const sameUnit = T.filter(y => y.t.unit === t.unit && y.id !== id);
-  const prev = T[i - 1], next = T[i + 1];
-  const tTitle = plain(t.title), tS = plain(t.s);
+  const prev = T[i - 1],
+    next = T[i + 1];
+  const tTitle = plain(t.title),
+    tS = plain(t.s);
   const title = `${tTitle}: Number Sense trick | Eighty in Ten`;
   const desc = `How to do it, why it works and practice problems with answers. Use it when: ${tS}`.slice(0, 300);
   const body = `<div class="narrow">
 <p class="crumbs"><a href="../">Tricks</a> › ${esc(unit ? unit.name : 'Tricks')}</p>
 <h1>${NS.rich(t.title)}</h1>
-<ul class="tags">${where(x).map(w => `<li>${w}</li>`).join('')}</ul>
+<ul class="tags">${where(x)
+    .map(w => `<li>${w}</li>`)
+    .join('')}</ul>
 <p class="spot" style="margin-top:16px"><b>Use it when:</b> ${NS.rich(t.s)}</p>
 <h2>How to do it</h2>
 <ol class="how">${t.how.map(s => `<li>${NS.rich(s)}</li>`).join('')}</ol>
@@ -99,10 +147,38 @@ ${sameUnit.length ? `<h2>More ${esc((unit ? unit.name : 'tricks').toLowerCase())
 <nav class="pn small" aria-label="Other tricks">${prev ? `<a href="../${prev.slug}/">← ${NS.rich(prev.t.title, true)}</a>` : '<span></span>'}${next ? `<a href="../${next.slug}/">${NS.rich(next.t.title, true)} →</a>` : ''}</nav>
 </div>`;
   const ld = [
-    { '@context': 'https://schema.org', '@type': 'LearningResource', name: tTitle, description: tS, learningResourceType: 'Lesson', educationalLevel: lvs.map(l => LV[l]), teaches: `Number Sense: ${tTitle}`, isAccessibleForFree: true, inLanguage: 'en', url: `${BASE}tricks/${x.slug}/`, isPartOf: { '@type': 'WebSite', name: 'Eighty in Ten', url: BASE } },
-    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Tricks', item: `${BASE}tricks/` }, { '@type': 'ListItem', position: 2, name: tTitle, item: `${BASE}tricks/${x.slug}/` }] },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'LearningResource',
+      name: tTitle,
+      description: tS,
+      learningResourceType: 'Lesson',
+      educationalLevel: lvs.map(l => LV[l]),
+      teaches: `Number Sense: ${tTitle}`,
+      isAccessibleForFree: true,
+      inLanguage: 'en',
+      url: `${BASE}tricks/${x.slug}/`,
+      isPartOf: { '@type': 'WebSite', name: 'Eighty in Ten', url: BASE },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Tricks', item: `${BASE}tricks/` },
+        { '@type': 'ListItem', position: 2, name: tTitle, item: `${BASE}tricks/${x.slug}/` },
+      ],
+    },
   ];
-  page({ rel: 2, file: `tricks/${x.slug}/index.html`, title, desc, canon: `tricks/${x.slug}/`, body, ld, cur: 'tricks' });
+  page({
+    rel: 2,
+    file: `tricks/${x.slug}/index.html`,
+    title,
+    desc,
+    canon: `tricks/${x.slug}/`,
+    body,
+    ld,
+    cur: 'tricks',
+  });
   urls.push({ loc: `tricks/${x.slug}/`, pri: '0.6' });
 });
 
@@ -113,10 +189,42 @@ ${sameUnit.length ? `<h2>More ${esc((unit ? unit.name : 'tricks').toLowerCase())
 <h1>Number Sense tricks</h1>
 <p class="lede">Every shortcut on the UIL and TMSCA Number Sense tests, for middle school and high school. Each lesson shows when to use the trick, the steps, a worked example and problems to try, with answers.</p>
 <nav class="jump" aria-label="Topics"><ul>${units.map(([u]) => `<li><a href="#${u.id}">${esc(u.name)}</a></li>`).join('')}</ul></nav>
-${units.map(([u, arr]) => `<h2 id="${u.id}">${esc(u.name)}</h2>
-<ul class="tlist">${arr.map(x => `<li><a class="t" href="${x.slug}/">${NS.rich(x.t.title, true)}</a><p>${NS.rich(x.t.s, true)}</p><ul class="tags">${where(x).map(w => `<li>${w}</li>`).join('')}</ul></li>`).join('')}</ul>`).join('\n')}`;
-  const ld = { '@context': 'https://schema.org', '@type': 'ItemList', name: 'Number Sense tricks', itemListElement: T.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: `${BASE}tricks/${x.slug}/`, name: plain(x.t.title) })) };
-  page({ rel: 1, file: 'tricks/index.html', title: 'Every Number Sense Trick, with Practice Problems | Eighty in Ten', desc: `All ${T.length} UIL and TMSCA Number Sense tricks for middle school and high school: when to use each one, the steps, a worked example and practice problems with answers.`, canon: 'tricks/', body, ld, cur: 'tricks' });
+${units
+  .map(
+    ([u, arr]) => `<h2 id="${u.id}">${esc(u.name)}</h2>
+<ul class="tlist">${arr
+      .map(
+        x =>
+          `<li><a class="t" href="${x.slug}/">${NS.rich(x.t.title, true)}</a><p>${NS.rich(x.t.s, true)}</p><ul class="tags">${where(
+            x
+          )
+            .map(w => `<li>${w}</li>`)
+            .join('')}</ul></li>`
+      )
+      .join('')}</ul>`
+  )
+  .join('\n')}`;
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Number Sense tricks',
+    itemListElement: T.map((x, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${BASE}tricks/${x.slug}/`,
+      name: plain(x.t.title),
+    })),
+  };
+  page({
+    rel: 1,
+    file: 'tricks/index.html',
+    title: 'Every Number Sense Trick, with Practice Problems | Eighty in Ten',
+    desc: `All ${T.length} UIL and TMSCA Number Sense tricks for middle school and high school: when to use each one, the steps, a worked example and practice problems with answers.`,
+    canon: 'tricks/',
+    body,
+    ld,
+    cur: 'tricks',
+  });
   urls.push({ loc: 'tricks/', pri: '0.9' });
 }
 
@@ -124,11 +232,27 @@ ${units.map(([u, arr]) => `<h2 id="${u.id}">${esc(u.name)}</h2>
 {
   const specs = TESTS.map(t => ({ ...t, spec: NS.readTestCode(t.code) }));
   const dname = d => NS.DIFFS[NS.diffIdx(d)].name;
-  const rows = specs.map(t => `<tr><td>${LV[t.spec.lv]}</td><td>${dname(t.spec.diff)}</td><td><a href="${t.file}">Download PDF</a></td><td><code>${t.code}</code></td></tr>`).join('');
-  const sample = lv => { const t = specs.find(s => s.spec.lv === lv); const probs = NS.buildTest(t.spec.lv, t.spec.seed, t.spec.cols, t.spec.diff).slice(0, 20);
+  const rows = specs
+    .map(
+      t =>
+        `<tr><td>${LV[t.spec.lv]}</td><td>${dname(t.spec.diff)}</td><td><a href="${t.file}">Download PDF</a></td><td><code>${t.code}</code></td></tr>`
+    )
+    .join('');
+  const sample = lv => {
+    const t = specs.find(s => s.spec.lv === lv);
+    const probs = NS.buildTest(t.spec.lv, t.spec.seed, t.spec.cols, t.spec.diff).slice(0, 20);
     return `<ol class="sample">${probs.map(p => `<li${p.est ? ' class="star"' : ''}>${probHtml({ ...p, est: false }, false)}${answerDetails(p)}</li>`).join('')}</ol>
-<p class="small muted">These are problems 1–20 of the ${LV[lv].toLowerCase()} test with code <code>${t.code}</code>. The full test and its answer key are in the PDF above.</p>`; };
-  const colList = lv => `<ul class="cols">${[1, 2, 3, 4].map(c => `<li><h4>Problems ${COLR[c]}</h4><ul class="links">${T.filter(x => x.cols[lv] === c).map(x => `<li><a href="../tricks/${x.slug}/">${NS.rich(x.t.title, true)}</a></li>`).join('')}</ul></li>`).join('')}</ul>`;
+<p class="small muted">These are problems 1–20 of the ${LV[lv].toLowerCase()} test with code <code>${t.code}</code>. The full test and its answer key are in the PDF above.</p>`;
+  };
+  const colList = lv =>
+    `<ul class="cols">${[1, 2, 3, 4]
+      .map(
+        c =>
+          `<li><h4>Problems ${COLR[c]}</h4><ul class="links">${T.filter(x => x.cols[lv] === c)
+            .map(x => `<li><a href="../tricks/${x.slug}/">${NS.rich(x.t.title, true)}</a></li>`)
+            .join('')}</ul></li>`
+      )
+      .join('')}</ul>`;
   const body = `<div class="narrow">
 <h1>UIL Number Sense practice tests</h1>
 <p class="lede">Full 80-problem, 10-minute practice tests for UIL and TMSCA Number Sense, for middle school and high school. Take one online with a timer and instant scoring, or print one on letter paper in the UIL layout, with an answer key.</p>
@@ -153,20 +277,63 @@ ${sample('ms')}
 <p>Each block of 20 problems draws on its own set of topics, and the problems get harder as the test goes on. Each topic below links to its lesson.</p>
 <h3>High school</h3>${colList('hs')}<h3 style="margin-top:28px">Middle school</h3>${colList('ms')}
 </div>`;
-  const ld = { '@context': 'https://schema.org', '@type': 'LearningResource', name: 'UIL Number Sense practice tests', description: 'Free 80-problem UIL and TMSCA Number Sense practice tests for middle school and high school, online or as printable PDFs with answer keys.', learningResourceType: 'Practice test', educationalLevel: ['Middle school', 'High school'], isAccessibleForFree: true, inLanguage: 'en', url: `${BASE}practice-tests/`,
-    hasPart: specs.map(t => ({ '@type': 'DigitalDocument', name: `${LV[t.spec.lv]} Number Sense practice test (${dname(t.spec.diff)}), code ${t.code}`, encodingFormat: 'application/pdf', url: `${BASE}practice-tests/${t.file}` })) };
-  page({ rel: 1, file: 'practice-tests/index.html', title: 'Free UIL Number Sense Practice Tests (PDF and Online) | Eighty in Ten', desc: 'Free UIL and TMSCA Number Sense practice tests for middle school and high school: printable PDFs with answer keys in the UIL layout, or take one online with a timer and instant scoring.', canon: 'practice-tests/', body, ld, cur: 'tests' });
+  const ld = {
+    '@context': 'https://schema.org',
+    '@type': 'LearningResource',
+    name: 'UIL Number Sense practice tests',
+    description:
+      'Free 80-problem UIL and TMSCA Number Sense practice tests for middle school and high school, online or as printable PDFs with answer keys.',
+    learningResourceType: 'Practice test',
+    educationalLevel: ['Middle school', 'High school'],
+    isAccessibleForFree: true,
+    inLanguage: 'en',
+    url: `${BASE}practice-tests/`,
+    hasPart: specs.map(t => ({
+      '@type': 'DigitalDocument',
+      name: `${LV[t.spec.lv]} Number Sense practice test (${dname(t.spec.diff)}), code ${t.code}`,
+      encodingFormat: 'application/pdf',
+      url: `${BASE}practice-tests/${t.file}`,
+    })),
+  };
+  page({
+    rel: 1,
+    file: 'practice-tests/index.html',
+    title: 'Free UIL Number Sense Practice Tests (PDF and Online) | Eighty in Ten',
+    desc: 'Free UIL and TMSCA Number Sense practice tests for middle school and high school: printable PDFs with answer keys in the UIL layout, or take one online with a timer and instant scoring.',
+    canon: 'practice-tests/',
+    body,
+    ld,
+    cur: 'tests',
+  });
   urls.push({ loc: 'practice-tests/', pri: '0.9' });
-  specs.forEach(t => { if (fs.existsSync(path.join(DOCS, 'practice-tests', t.file))) urls.push({ loc: `practice-tests/${t.file}`, pri: '0.5' }); });
+  specs.forEach(t => {
+    if (fs.existsSync(path.join(DOCS, 'practice-tests', t.file)))
+      urls.push({ loc: `practice-tests/${t.file}`, pri: '0.5' });
+  });
 }
 
-fs.writeFileSync(path.join(__dirname, 'worksheets.json'), JSON.stringify(T.flatMap(x => x.lvs.map(l => ({ id: x.id, lv: l, file: `${x.slug}-${l}.pdf` }))), null, 0));
-T.forEach(x => x.lvs.forEach(l => { if (fs.existsSync(path.join(DOCS, 'worksheets', `${x.slug}-${l}.pdf`))) urls.push({ loc: `worksheets/${x.slug}-${l}.pdf`, pri: '0.4' }); }));
+fs.writeFileSync(
+  path.join(__dirname, 'worksheets.json'),
+  JSON.stringify(
+    T.flatMap(x => x.lvs.map(l => ({ id: x.id, lv: l, file: `${x.slug}-${l}.pdf` }))),
+    null,
+    0
+  )
+);
+T.forEach(x =>
+  x.lvs.forEach(l => {
+    if (fs.existsSync(path.join(DOCS, 'worksheets', `${x.slug}-${l}.pdf`)))
+      urls.push({ loc: `worksheets/${x.slug}-${l}.pdf`, pri: '0.4' });
+  })
+);
 /* ---------- shared stylesheet and sitemap ---------- */
 fs.copyFileSync(path.join(__dirname, 'site.css'), path.join(DOCS, 'site.css'));
-fs.writeFileSync(path.join(DOCS, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+fs.writeFileSync(
+  path.join(DOCS, 'sitemap.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${BASE}${u.loc}</loc><lastmod>${today}</lastmod><priority>${u.pri}</priority></url>`).join('\n')}
 </urlset>
-`);
+`
+);
 console.log(`${T.length} trick pages, ${urls.length} URLs in the sitemap`);

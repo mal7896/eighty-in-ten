@@ -69,7 +69,7 @@ Run every check:
 ```
 node test/verify.js && node test/latex.js && node test/memo.js && node test/goal.js && node test/team.js
 node test/worksheets.js && node test/transfer.js && node test/difficulty.js
-python3 test/e2e.py && python3 test/e2e_difficulty.py && python3 test/e2e_features.py && python3 test/e2e_display.py && python3 test/e2e_team.py
+python3 test/e2e.py && python3 test/e2e_difficulty.py && python3 test/e2e_features.py && python3 test/e2e_display.py && python3 test/e2e_team.py && python3 test/e2e_review.py
 ```
 
 Then build. The build shrinks the joined code for the page (comments and spacing only), so the browser tests

@@ -747,6 +747,7 @@
   //   L.memo[k]     last 6 tries at a fact card as [right 0/1, ms]
   //   L.best        { hc: best hardcore streak, ar: { warm-up setup key: best score } }
   //   L.goal        the goal score, 20–400
+  //   L.est[]       how far off each starred answer was, in tenths of a percent, + high − low (last 100)
   NS.cleanProgress = function (d) {
     if (!d || typeof d !== 'object' || d.v !== 1 || !d.levels || typeof d.levels !== 'object') return null;
     const num = x => (typeof x === 'number' && isFinite(x) ? x : 0);
@@ -829,6 +830,10 @@
         if (/^[+\-x\/]{1,4}:[\d,-]{1,60}:\d{2,3}$/.test(k) && num(v) > 0) ar[k] = Math.round(num(v));
       if (Object.keys(ar).length) best.ar = ar;
       const goal = Math.round(num(L.goal));
+      const est = (Array.isArray(L.est) ? L.est : [])
+        .filter(x => typeof x === 'number' && isFinite(x))
+        .map(x => Math.max(-1000, Math.min(1000, Math.round(x))))
+        .slice(-100);
       out.levels[lv] = {
         tricks,
         tests,
@@ -837,6 +842,7 @@
         memo,
         ...(Object.keys(best).length ? { best } : {}),
         ...(goal >= 20 && goal <= 400 ? { goal } : {}),
+        ...(est.length ? { est } : {}),
       };
     }
     return out;
@@ -897,6 +903,37 @@
       if (real.length >= 8) return { key: 'solid', label: 'Accurate', acc, med, target, hard };
     }
     return { key: 'learning', label: 'Learning', acc, med, target, hard };
+  };
+
+  // How far a typed answer to a starred problem is from the exact value, as a signed fraction of it
+  // (0.021 is 2.1% high, −0.004 is 0.4% low), or null if the problem isn't starred or the answer isn't a number.
+  NS.estOff = function (a, typed) {
+    if (!a || !a.est || !typed || !String(typed).trim()) return null;
+    const x = NS.parseInput(typed);
+    if (!x || x.kind !== 'num') return null;
+    const exact = a.v.num(),
+      got = x.v.num();
+    if (!exact || !isFinite(got)) return null;
+    return (got - exact) / Math.abs(exact);
+  };
+  // 0.021 → "2.1% high"
+  NS.offText = f => {
+    const p = Math.abs(f) * 100;
+    if (p < 0.05) return 'right on';
+    return `${p < 10 ? p.toFixed(1) : Math.round(p)}% ${f > 0 ? 'high' : 'low'}`;
+  };
+  // A summary of starred answers, from offsets in tenths of a percent (as saved in L.est):
+  // how many were within 5%, the typical distance off, and the average lean (+ high, − low), in percent.
+  NS.estSummary = function (tenths) {
+    const n = tenths.length;
+    if (!n) return null;
+    const abs = tenths.map(Math.abs).sort((a, b) => a - b);
+    return {
+      n,
+      inside: tenths.filter(x => Math.abs(x) <= 50).length,
+      typical: abs[Math.floor((n - 1) / 2)] / 10,
+      lean: tenths.reduce((t, x) => t + Math.max(-100, Math.min(100, x)), 0) / n / 10,
+    };
   };
 
   // days in a row with practice, counting back from today (or yesterday, if nothing yet today)

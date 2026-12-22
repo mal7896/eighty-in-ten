@@ -48,6 +48,7 @@ python3 test/e2e_difficulty.py
 python3 test/e2e_features.py   # answering modes, round length, warm-up, estimation, picker, printing
 python3 test/e2e_display.py    # Display and reading: text size, contrast, font, motion, number pad
 python3 test/e2e_team.py       # paper scoring, result codes, Team results, spoken labels on math
+python3 test/e2e_review.py     # the "You know these tricks" review and how close starred answers were
 ```
 
 ## Publishing

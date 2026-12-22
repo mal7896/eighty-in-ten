@@ -3371,6 +3371,36 @@ svg.pace .ref {
 svg.pace .rl {
   fill: var(--ink-3);
 }
+svg.pace.est {
+  max-width: 560px;
+  margin-top: 8px;
+}
+svg.pace .band {
+  fill: var(--ok-soft);
+}
+svg.pace .in {
+  fill: var(--ink);
+  fill-opacity: 0.75;
+}
+svg.pace .out {
+  fill: var(--bad);
+}
+ul.lostlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+ul.lostlist li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+ul.lostlist .m {
+  min-width: 2.6em;
+}
 svg.pace .you {
   fill: none;
   stroke: var(--ink);

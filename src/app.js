@@ -923,7 +923,7 @@
       // the last answer was right: say so on the new problem, where it stays readable, then fade
       const fb = $('#sfb');
       fb.className = 'feedback ok fadeout';
-      fb.textContent = `✓ Right, ${(s.flash / 1000).toFixed(1)}s`;
+      fb.textContent = `✓ Right, ${(s.flash / 1000).toFixed(1)}s${s.flashOff != null ? `, ${NS.offText(s.flashOff)}` : ''}`;
       $('#stage').classList.add('pulse');
       const g = $('.tally .g');
       if (g) g.classList.add('bump');
@@ -1091,6 +1091,13 @@
         <div class="stack" style="gap:8px"><h2>${headline}</h2><p class="muted">${msg}</p><p class="small faint">${dline}</p><div class="kv"><div><b>${right}</b><span>right</span></div><div><b>${n - right}</b><span>missed</span></div><div><b>${med ? med.toFixed(1) + 's' : '—'}</b><span>typical time</span></div><div><b>${(total / n).toFixed(1)}s</b><span>average</span></div>${timed(s) ? '' : `<div><b>${fmtTime(total)}</b><span>total time</span></div>`}</div></div></div>
         <div class="row" style="margin-top:20px"><button class="btn hi" data-act="again">Go again <span class="kbd">Enter</span></button>${misses.length && !arith ? '<button class="btn ghost" data-act="redoMissed">Redo the misses</button>' : ''}<button class="btn ghost" data-act="newSetup">Change settings</button></div></div>
       ${
+        s.results.filter(x => x.off != null).length >= 3
+          ? `<div class="card"><h3 style="margin-bottom:4px">How close your estimates were</h3>${estHtml(
+              s.results.filter(x => x.off != null).map(x => Math.round(x.off * 1000))
+            )}</div>`
+          : ''
+      }
+      ${
         Object.keys(by).length > 1
           ? `<div class="card"><h3 style="margin-bottom:6px">By trick</h3><div class="tablewrap"><table class="t"><thead><tr><th>Trick</th><th style="text-align:right">Right</th><th></th></tr></thead><tbody>${Object.entries(
               by
@@ -1103,7 +1110,7 @@
               .join('')}</tbody></table></div></div>`
           : ''
       }
-      ${misses.length ? `<div class="card"><h3>${arith ? 'Misses' : 'Misses, with the shortcut'}</h3><div class="stack" style="margin-top:10px;gap:0">${misses.map((x, i) => `<details style="border-top:1px solid var(--line);padding:10px 0" ${i === 0 ? 'open' : ''}><summary style="cursor:pointer"><span>${R(x.p.p.h)}</span> <span class="faint small">you wrote</span> <span class="m" style="color:var(--bad)">${x.given ? esc(x.given) : '—'}</span>&ensp;<span class="faint small">answer</span> <span class="m">${R(NS.keyHtml(x.p.a), true)}</span></summary><ol class="steps" style="margin-top:10px">${x.p.steps.map(t => `<li>${R(t, true)}</li>`).join('')}</ol></details>`).join('')}</div></div>` : ''}
+      ${misses.length ? `<div class="card"><h3>${arith ? 'Misses' : 'Misses, with the shortcut'}</h3><div class="stack" style="margin-top:10px;gap:0">${misses.map((x, i) => `<details style="border-top:1px solid var(--line);padding:10px 0" ${i === 0 ? 'open' : ''}><summary style="cursor:pointer"><span>${R(x.p.p.h)}</span> <span class="faint small">you wrote</span> <span class="m" style="color:var(--bad)">${x.given ? esc(x.given) : '—'}</span>${x.off != null ? ` <span class="faint small">(${NS.offText(x.off)})</span>` : ''}&ensp;<span class="faint small">answer</span> <span class="m">${R(NS.keyHtml(x.p.a), true)}</span></summary><ol class="steps" style="margin-top:10px">${x.p.steps.map(t => `<li>${R(t, true)}</li>`).join('')}</ol></details>`).join('')}</div></div>` : ''}
     </div>`;
     $('[data-act="again"]').focus();
   }
@@ -1639,11 +1646,20 @@
     if (d) d.remove();
     main.style.paddingBottom = '';
     T.res = NS.scoreTest(T.probs, T.answers);
+    // For the results page: the tricks the student already had at Accurate or Fast going in, with their accuracy.
+    // Taken before this test's answers are added, so a miss here doesn't hide that they usually get it.
+    T.knew = {};
+    for (const id of new Set(T.probs.map(p => p.trick))) {
+      const st = NS.trickStatus(id, lv());
+      if (st.key === 'solid' || st.key === 'fast') T.knew[id] = st.acc;
+    }
     // record per-trick results (untimed) for everything up to the last attempted
     const tdi = NS.diffIdx(T.diff);
     T.probs.forEach((p, i) => {
       const m = T.res.marks[i];
       if (m === 'ok' || m === 'bad') {
+        const off = NS.estOff(p.a, T.answers[i]);
+        if (off !== null) logEst(off);
         const t = S.trick(p.trick);
         t.att.push(tdi === 1 ? [m === 'ok' ? 1 : 0, -1] : [m === 'ok' ? 1 : 0, -1, tdi]);
         if (t.att.length > 30) t.att.shift();
@@ -1699,8 +1715,17 @@
         tried: idx.filter(i => r.marks[i] !== 'after').length,
       };
     });
+    // problems lost on tricks the student already knew: slips and skips, not gaps
+    const knew = T.knew || {};
+    const lost = T.probs
+      .map((p, i) => ({ p, i, m: r.marks[i] }))
+      .filter(x => (x.m === 'bad' || x.m === 'skip') && knew[x.p.trick] != null);
     const missTricks = [
-      ...new Set(T.probs.filter((p, i) => r.marks[i] === 'bad' || r.marks[i] === 'skip').map(p => p.trick)),
+      ...new Set(
+        T.probs
+          .filter((p, i) => (r.marks[i] === 'bad' || r.marks[i] === 'skip') && knew[p.trick] == null)
+          .map(p => p.trick)
+      ),
     ].slice(0, 6);
     const prev = L().tests.filter(t => t.kind === (full ? 'full' : 'col') && (full || t.col === T.cols[0]));
     const pb = prev.length > 1 && r.score >= Math.max(...prev.slice(0, -1).map(t => t.score));
@@ -1723,6 +1748,7 @@
         ${r.skipped ? `<p class="small" style="margin-top:14px">Skips cost as much as wrong answers. ${r.skipped} skip${r.skipped > 1 ? 's' : ''} took ${4 * r.skipped} points. If you can’t solve one, a guess is better than a blank.</p>` : ''}
         <p class="small muted" style="margin-top:14px">Test code <b class="mono" style="color:var(--ink)">${T.code}</b>. Share it and teammates get this same test. <button class="btn link small" data-act="copyCode">Copy</button>&ensp;<button class="btn link small" data-act="printCode">Print it</button></p>
         <div class="row" style="margin-top:12px"><button class="btn hi" data-act="testAgain">New test</button><button class="btn ghost" data-act="testMenu">Test options</button>${missTricks.length ? `<button class="btn ghost" data-act="drillMissed">Drill what I missed</button>` : ''}</div></div>
+      ${lostHtml(lost, knew)}
       ${coachCardHtml(T)}
       ${paceHtml(T)}
       ${missTricks.length ? `<div class="card"><h3 style="margin-bottom:10px">Review these tricks</h3><div class="row">${missTricks.map(id => `<button class="btn small ghost" data-go="t" data-arg="${id}">${NS.rich(trickName(id))}</button>`).join('')}</div></div>` : ''}
@@ -1731,10 +1757,33 @@
         const m = r.marks[i];
         const given = T.answers[i];
         return `<div class="q mark-${m}${m === 'after' ? ' after' : ''}"><span class="qn">${p.est ? '<span class="s">*</span>' : ''}(${p.n})</span><div class="qb"><span class="t ${isLong(p) ? 'long' : ''}">${R(p.p.h, true)}</span></div>
-          <div class="keyline">${m === 'ok' ? `<span class="m" style="color:var(--ok)">${esc(given)}</span>` : `${given && given.trim() ? `<span class="m" style="color:var(--bad);text-decoration:line-through">${esc(given)}</span>` : m === 'skip' ? '<span style="color:var(--bad)">skipped</span>' : ''}<span>key:</span><span class="m">${R(NS.keyHtml(p.a), true)}</span>`}
+          <div class="keyline">${m === 'ok' ? `<span class="m" style="color:var(--ok)">${esc(given)}</span>` : `${given && given.trim() ? `<span class="m" style="color:var(--bad);text-decoration:line-through">${esc(given)}</span>` : m === 'skip' ? '<span style="color:var(--bad)">skipped</span>' : ''}<span>key:</span><span class="m">${R(NS.keyHtml(p.a), true)}</span>`}${p.est && NS.estOff(p.a, given) !== null ? `<span class="faint small">${NS.offText(NS.estOff(p.a, given))}</span>` : ''}
           ${m !== 'ok' ? `<button class="btn link small" data-act="showWhy" data-i="${i}">Shortcut</button>` : ''}</div><div class="why" id="why${i}"></div></div>`;
       })}</div></div>
     </div>`;
+  }
+
+  // Problems missed or skipped on tricks the student already gets right in practice. These are the cheapest points
+  // to win back: each one right instead of wrong or skipped is worth 9.
+  function lostHtml(lost, knew) {
+    if (!lost.length) return '';
+    const skips = lost.filter(x => x.m === 'skip').length,
+      wrong = lost.length - skips;
+    const advice =
+      skips && wrong
+        ? 'For the skips, trust the trick and write an answer. For the misses, take one more second to check.'
+        : skips
+          ? 'You know these. Next time, trust the trick and write an answer before moving on.'
+          : 'You know these, so these were slips. Take one more second to check on tricks like these.';
+    return `<div class="card"><h3 style="margin-bottom:4px">You know these tricks</h3>
+      <p class="small muted" style="margin-bottom:10px">${lost.length === 1 ? 'This one was' : `These ${lost.length} were`} ${skips && wrong ? 'skipped or missed' : skips ? 'skipped' : 'missed'}, though you usually get the trick right. Right answers here would have added ${9 * lost.length} points.</p>
+      <ul class="lostlist">${lost
+        .map(
+          x =>
+            `<li><span class="m">#${x.p.n}</span> <span class="${x.m === 'skip' ? 'faint' : ''}" style="${x.m === 'bad' ? 'color:var(--bad)' : ''}">${x.m === 'skip' ? 'skipped' : 'wrong'}</span> <button class="btn link" data-go="t" data-arg="${x.p.trick}">${NS.rich(trickName(x.p.trick))}</button> <span class="faint small">${Math.round(knew[x.p.trick] * 100)}% right lately</span></li>`
+        )
+        .join('')}</ul>
+      <p class="small" style="margin-top:10px">${advice}</p></div>`;
   }
 
   // "For your coach": the student's result code (marks only, no answers), with an optional name that's remembered.
@@ -1825,12 +1874,56 @@
   }
 
   /* ---------- printable test: a contest-style sheet, answer key on its own page ---------- */
+  // the integers within 5% of a starred problem's exact value: [lowest, highest]
+  function estBounds(p) {
+    const v = p.a.v.num();
+    return [Math.ceil(Math.min(v * 0.95, v * 1.05) - 1e-9), Math.floor(Math.max(v * 0.95, v * 1.05) + 1e-9)];
+  }
   function keyRange(p) {
     if (!p.est) return R(NS.keyHtml(p.a));
-    const v = p.a.v.num();
-    const lo = Math.ceil(Math.min(v * 0.95, v * 1.05) - 1e-9),
-      hi = Math.floor(Math.max(v * 0.95, v * 1.05) + 1e-9);
+    const [lo, hi] = estBounds(p);
     return `${NS.fmtn(lo)} — ${NS.fmtn(hi)}`;
+  }
+  // saves how far off a starred answer was (L.est, tenths of a percent)
+  function logEst(off) {
+    const e = (L().est = L().est || []);
+    e.push(Math.max(-1000, Math.min(1000, Math.round(off * 1000))));
+    if (e.length > 100) e.shift();
+  }
+  // Starred answers on a line from 10% low to 10% high, with the 5% band shaded. Takes tenths of a percent.
+  function estStrip(tenths) {
+    const W = 560,
+      x0 = 30,
+      x1 = W - 30;
+    const px = t => x0 + ((Math.max(-100, Math.min(100, t)) + 100) / 200) * (x1 - x0);
+    const marks = [
+      [-100, '10% low'],
+      [-50, '5%'],
+      [0, 'exact'],
+      [50, '5%'],
+      [100, '10% high'],
+    ];
+    const e = NS.estSummary(tenths);
+    return `<svg class="pace est" viewBox="0 0 ${W} 74" role="img" aria-label="${e.inside} of ${e.n} starred answers within 5%">
+      <rect x="${px(-50)}" y="6" width="${px(50) - px(-50)}" height="40" class="band"/>
+      <line x1="${px(0)}" x2="${px(0)}" y1="6" y2="46" class="g"/>
+      ${marks.map(([t, l]) => `<text x="${px(t)}" y="66" text-anchor="middle">${l}</text>`).join('')}
+      ${tenths.map((t, i) => `<circle cx="${px(t).toFixed(1)}" cy="${14 + (i % 5) * 6}" r="4" class="${Math.abs(t) <= 50 ? 'in' : 'out'}"/>`).join('')}
+    </svg>`;
+  }
+  // What a set of starred answers says: within 5%, how far off, which way they lean, and one thing to try
+  function estHtml(tenths) {
+    const e = NS.estSummary(tenths);
+    const lean =
+      Math.abs(e.lean) >= 0.5 ? `, leaning ${Math.abs(e.lean).toFixed(1)}% ${e.lean > 0 ? 'high' : 'low'}` : '';
+    const tip =
+      e.n >= 5 && Math.abs(e.lean) >= 1.5
+        ? `Your estimates lean ${e.lean > 0 ? 'high' : 'low'}. When you round, round some numbers ${e.lean > 0 ? 'down' : 'up'} to balance it out.`
+        : e.n >= 5 && e.inside === e.n && e.typical <= 1
+          ? 'All well inside 5%. You can afford to round harder and answer faster.'
+          : '';
+    return `<p class="small muted">${e.inside} of ${e.n} within 5%. Typically ${e.typical.toFixed(1)}% off${lean}.</p>
+      ${estStrip(tenths)}${tip ? `<p class="small" style="margin-top:8px">${tip}</p>` : ''}`;
   }
   // UIL layout on letter paper, measured from real UIL tests (2019–2026): 11pt Times New Roman Bold, problem numbers
   // right-aligned at 0.63in (left column) and 4.68in (right column), answer lines ending at 4.07in and 8.17in,
@@ -2394,6 +2487,12 @@
               .join('')}</tbody></table></div></div>`
           : ''
       }
+      ${
+        (L().est || []).length >= 5
+          ? `<div class="sect"><div class="sect-h"><h2>Estimation</h2><button class="btn link" data-act="quickEst">Estimation drill →</button></div><div>
+              <p class="faint small" style="margin-bottom:4px">Your last ${Math.min(30, L().est.length)} starred answers.</p>${estHtml(L().est.slice(-30))}</div></div>`
+          : ''
+      }
       <div class="sect"><div class="sect-h"><h2>Facts</h2><button class="btn link" data-go="memorize">Memorize →</button></div><div class="mfacts">${NS.MEMO.map(s => `<button class="mf" data-go="memorize" data-arg="${s.id}"><b>${NS.rich(s.short || s.title, true)}</b><span class="mprog">${memoBar(NS.memoCount(l, s.id))}</span></button>`).join('')}</div></div>
       <div class="sect"><div class="sect-h"><h2>Use another device</h2></div><div>
         <p class="muted" style="max-width:62ch">Progress is saved in this browser only. To move it, copy your progress code, send it to yourself (an email or a note works), then paste it on the other device. One code carries both levels.${(SITE || NS._forceIOS) && isIOS() && !isStandalone() ? ` ${IOS_TIP}` : ''}</p>
@@ -2711,7 +2810,9 @@
       }
       const res = NS.check(p.a, inp.value);
       const ms = performance.now() - s.t0;
-      s.results.push({ p, ok: res.ok, ms, given: inp.value });
+      const off = NS.estOff(p.a, inp.value); // starred problems: how far off, + high − low
+      s.results.push({ p, ok: res.ok, ms, given: inp.value, off });
+      if (off !== null) logEst(off);
       logAttempt(p, res.ok, ms);
       if (s.beh !== 'test') autoAdjust(s, res.ok, ms, p);
       if (s.beh === 'test') {
@@ -2724,13 +2825,14 @@
       if (stk && p.trick && s.tricks.length > 1) stk.innerHTML = NS.rich(trickName(p.trick), true);
       if (res.ok && (timed(s) || s.beh === 'noenter')) {
         s.flash = ms;
+        s.flashOff = off;
         return nextProblem();
       }
       if (res.ok) {
         inp.classList.add('ok');
         fb.className = 'feedback ok';
         const tgt = NS.TARGET[p.col] + (p.est ? 6 : 0);
-        fb.textContent = `Right, ${(ms / 1000).toFixed(1)}s${s.mode === 'practice' && ms / 1000 > tgt ? `. Test pace is about ${tgt}s.` : ''}`;
+        fb.textContent = `Right, ${(ms / 1000).toFixed(1)}s${off !== null ? `, ${NS.offText(off)}` : ''}${s.mode === 'practice' && ms / 1000 > tgt ? `. Test pace is about ${tgt}s.` : ''}`;
         s.state = 'flash';
         const g = $('.tally .g');
         if (g)
@@ -2747,7 +2849,14 @@
       } else {
         inp.classList.add('bad', 'shake');
         fb.className = 'feedback bad';
-        fb.textContent = res.note || (s.beh === 'hardcore' ? 'That ends the run.' : 'Not quite.');
+        const [lo, hi] = p.est ? estBounds(p) : [];
+        fb.textContent =
+          res.note ||
+          (off !== null
+            ? `${NS.offText(off)}. Within 5% is ${NS.fmtn(lo)} to ${NS.fmtn(hi)}.${s.beh === 'hardcore' ? ' That ends the run.' : ''}`
+            : s.beh === 'hardcore'
+              ? 'That ends the run.'
+              : 'Not quite.');
         missShown(s, p, inp.value, res.note);
         inp.disabled = false;
         inp.readOnly = true;

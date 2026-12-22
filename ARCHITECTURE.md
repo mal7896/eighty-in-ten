@@ -131,4 +131,4 @@ The claude.ai artifact (`dist/index.html`) is the same app without those site-on
 | `node test/team.js` | result codes round-trip, score correctly, catch typos and refuse bad codes |
 | `node test/transfer.js` | progress codes round-trip and bad ones are refused |
 | `node test/difficulty.js` | difficulty ordering, variety, and match to real tests |
-| `python3 test/e2e*.py` | browser runs of the whole app: practice, tests, printing, display settings, paper scoring and team results |
+| `python3 test/e2e*.py` | browser runs of the whole app: practice, tests, printing, display settings, paper scoring, team results, and the test review and estimate feedback |

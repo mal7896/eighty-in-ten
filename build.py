@@ -58,7 +58,16 @@ html = f'''<title>Eighty in Ten</title>
 {js}
 </script>
 '''
-(root/'dist'/'index.html').write_text(html)
+# the artifact is published as a whole document: the same light skeleton the artifact host puts around a page,
+# plus a short description the host uses for search
+ART = ('<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">'
+       '<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}'
+       'html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}'
+       'img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>\n')
+SEARCH = ('<meta name="claude:search" content="A study app for UIL and TMSCA Number Sense contests. Students read a lesson on each '
+          'mental-math shortcut, drill it with timed practice, memorize facts with flashcards, and take full 80-problem practice '
+          'tests graded by contest rules. Also printable tests, worksheets and team results for coaches.">\n')
+(root/'dist'/'index.html').write_text(ART + html.replace('<title>Eighty in Ten</title>\n', '<title>Eighty in Ten</title>\n' + SEARCH, 1))
 # local preview with a document skeleton like the publisher adds
 (root/'dist'/'preview.html').write_text('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}body{margin:0;font:14px system-ui}[hidden]{display:none!important}</style></head><body>' + html.replace('<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>', '<script>' + kjs_local + '</script>') + '</body></html>')
 # standalone site for GitHub Pages (docs/ folder): same page with its own document skeleton

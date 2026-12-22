@@ -1,15 +1,16 @@
+# Screenshots of chosen screens at chosen sizes, for looking at a design change (not a pass/fail check).
+# Run after python3 build.py; set SHOTS to a folder to keep them:  SHOTS=out python3 test/shots.py
 import asyncio, sys, json
 from playwright.async_api import async_playwright
-OUT='/tmp/claude-0/-home-claude/95553048-2e74-515a-bf44-6ee128d0757f/scratchpad/shots/'
-URL='file:///home/claude/ns/dist/preview.html'
+from browser import PAGE, SHOTS, launch
 async def run(name, w, h, steps, dark=False, touch=False):
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         ctx = await b.new_context(viewport={'width': w, 'height': h}, color_scheme='dark' if dark else 'light', has_touch=touch, is_mobile=touch, device_scale_factor=1)
         pg = await ctx.new_page(); errs=[]
         pg.on('console', lambda m: errs.append(m.text) if m.type in ('error','warning') else None)
         pg.on('pageerror', lambda e: errs.append('PAGEERROR '+str(e)))
-        await pg.goto(URL); await pg.wait_for_timeout(300)
+        await pg.goto(PAGE); await pg.wait_for_timeout(300)
         i=0
         for st in steps:
             kind = st[0]
@@ -19,7 +20,7 @@ async def run(name, w, h, steps, dark=False, touch=False):
             elif kind=='js': r = await pg.evaluate(st[1]); 
             elif kind=='wait': await pg.wait_for_timeout(st[1])
             elif kind=='shot':
-                await pg.screenshot(path=OUT+f'{name}_{st[1]}.png', full_page=(len(st)>2 and st[2]))
+                await pg.screenshot(path=f'{SHOTS}/{name}_{st[1]}.png', full_page=(len(st)>2 and st[2]))
         print(name, 'errors:', [e for e in errs if 'fonts.g' not in e and 'ERR_' not in e][:8])
         await b.close()
 async def main():

@@ -1,6 +1,7 @@
-/* ===== engine: problems, tests, progress (no DOM) =====
+/* ===== engine.js: problems, tests, progress (no DOM) =====
    Loaded after every generator and the lesson library. It turns them into what the app uses:
      difficulty     makes a problem at Warm-up, Contest, Hard or Super-hard by ranking candidates
+     worksheetProblems  the 20 problems on a trick's worksheet, without repeats across sheets
      buildTest      an 80-problem test (or one 20-problem column) in contest order, every 10th an estimate
      testCode       a short code that rebuilds the same test anywhere, for teams and printed copies
      goalPlan       the Progress page's goal card: reach, accuracy and the tricks worth the most points
@@ -15,9 +16,12 @@
   });
   NS.GBY = GBY;
 
+  // the generators for a trick at a level / the tricks a level studies, in lesson order / the earliest test
+  // column (1–4) where a trick shows up
   NS.gensFor = (trick, lv) => NS.GENS.filter(g => g.trick === trick && g.col[lv]);
   NS.tricksFor = lv => NS.PATH[lv].filter(t => NS.TRICKS[t] && NS.gensFor(t, lv).length);
   NS.trickCol = (trick, lv) => Math.min(...NS.gensFor(trick, lv).map(g => g.col[lv]));
+  // seconds a problem should take at contest pace, by column (starred problems get 6 more)
   NS.TARGET = { 1: 8, 2: 12, 3: 16, 4: 20 };
 
   /* ---------- difficulty ----------
@@ -137,6 +141,7 @@
     } else if (a.type === 'text') ad = String(a.v).replace(/[^0-9A-Za-z]/g, '').length;
     return pd + 1.2 * ad + 1.5 * extra + 0.4 * Math.max(0, runs.length - 2);
   };
+  // mixes two numbers into a new seed (a hash), so each problem of a test gets its own seed
   const mix = (a, b) => {
     let h = (a ^ Math.imul(b + 0x9e3779b9, 0x85ebca6b)) >>> 0;
     h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
@@ -297,6 +302,7 @@
   /* ---------- test codes: same code, same test, so a team can all take one test ----------
      format: level letter (M/H), F for full or the column number, dash, 4 characters of seed */
   const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  // a seed small enough for a test code (20 bits)
   NS.testSeed = () => NS.newSeed() & 0xfffff;
 
   /* ---------- result codes: one student's marks on a test, for a coach to collect ----------
@@ -307,7 +313,9 @@
      The code holds no answers, only right/wrong/skipped, so a coach sees scores and what was missed. */
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const MARK = '-oxs'; // '-' is 0, so the not-reached end of a test packs to nothing
+  // a check character for a result code: catches a mistyped character
   const sum64 = str => [...str].reduce((t, ch) => (t * 31 + B64.indexOf(ch) + 7) % 64, 11);
+  // a student's name in a result code: UTF-8, base64 that's safe in a URL
   const nameEnc = n => {
     const b = new TextEncoder().encode(n);
     let bin = '';
@@ -318,6 +326,8 @@
     const bin = atob(t.replace(/-/g, '+').replace(/_/g, '/'));
     return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
   };
+  // Makes a result code from a test code, the marks (o right, x wrong, s skipped, - not reached, one per
+  // problem) and an optional name.
   NS.resultCode = function (testCode, marks, name) {
     const spec = NS.readTestCode(testCode);
     if (!spec) return null;
@@ -374,6 +384,8 @@
       last: marks.replace(/-+$/, '').length,
     };
   };
+  // Packs level, columns, seed and difficulty into a test code like HF-ZRJD-X (H: high school, F: full test,
+  // ZRJD: the seed, X: difficulty). NS.readTestCode unpacks one.
   NS.testCode = function (lv, cols, seed, diff = 'contest') {
     let s = '';
     for (let i = 0; i < 4; i++) s = ALPH[(seed >> (5 * i)) & 31] + s;
@@ -537,6 +549,7 @@
   /* ---------- arithmetic warm-up: plain + − × ÷ with ranges you set (subtraction and division run
      the addition and multiplication facts backward, so every answer is a whole number) ---------- */
   NS.ARITH_DEF = { ops: '+-x/', add: [2, 100, 2, 100], mul: [2, 12, 2, 100] };
+  // arithmetic warm-up settings, checked and repaired (from saved settings or a progress code)
   NS.arithClean = function (a) {
     if (!a || typeof a !== 'object') return null;
     const ops =
@@ -562,6 +575,7 @@
   };
   // a key for remembering the best score per warm-up setup (operations, ranges and length)
   NS.arithKey = (a, dur) => `${a.ops}:${a.add.join(',')}-${a.mul.join(',')}:${dur}`;
+  // one warm-up problem (+, −, ×, ÷) within the chosen ranges; division always comes out even
   NS.arithProblem = function (a, r) {
     const op = r.pick(a.ops.split(''));
     let x, y, v, sym;
@@ -610,6 +624,7 @@
 
   /* ---------- progress store ---------- */
   const KEY = 'eighty-in-ten:v1';
+  // a level's progress before any practice
   const blank = () => ({ tricks: {}, tests: [], days: {}, misses: [] });
   NS.blankLevel = blank;
   NS.store = {
@@ -681,12 +696,14 @@
     for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
+  // URL-safe base64 to bytes
   const unb64 = str => {
     const s = atob(str.replace(/-/g, '+').replace(/_/g, '/'));
     const out = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
     return out;
   };
+  // runs bytes through a CompressionStream or DecompressionStream
   const pipe = async (bytes, stream) =>
     new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
   // only what the app reads: trick status uses the last 12 tries, a fact's status its last 2, the streak recent days

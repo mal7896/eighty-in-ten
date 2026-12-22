@@ -3,6 +3,7 @@
 # the estimation drill, sample problems in the trick picker, and the printable test with its key.
 import asyncio, sys
 from playwright.async_api import async_playwright
+from browser import PAGE, SHOTS, launch
 ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : p.a.form==='money' ? NS.money(p.a.v).replace('−','-') : p.a.form==='dec' && !p.a.v.isInt() ? p.a.v.toDecStr().replace(/^(-?)0\\./,'$1.') : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
 fails = []
 def check(c, msg):
@@ -13,10 +14,10 @@ async def answer(pg, right=True, enter=True):
     if enter: await pg.keyboard.press('Enter')
 async def m():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         pg = await b.new_page(viewport={'width': 1200, 'height': 1000})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/ns/dist/preview.html')
+        await pg.goto(PAGE)
         await pg.evaluate("()=>{localStorage.setItem('eighty-in-ten:v1', JSON.stringify({v:1,level:'hs',settings:{},levels:{ms:{tricks:{},tests:[],days:{},misses:[]},hs:{tricks:{},tests:[],days:{},misses:[]}}})); location.reload()}")
         await pg.wait_for_function("window.NS && NS._state")
         await pg.evaluate("location.hash='practice'"); await pg.wait_for_timeout(200)

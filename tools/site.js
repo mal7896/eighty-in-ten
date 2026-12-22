@@ -9,6 +9,7 @@ const TESTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'tests.json'), 'ut
 const esc = NS.esc;
 const LV = { ms: 'Middle school', hs: 'High school' };
 const COLR = { 1: '1–20', 2: '21–40', 3: '41–60', 4: '61–80' };
+// math markup to HTML / lesson text to plain text / a title to a URL slug
 const R = s => NS.render(s, { display: true });
 const plain = s =>
   String(s)
@@ -53,6 +54,7 @@ const T = order.map(id => {
   });
 }
 const BY = Object.fromEntries(T.map(x => [x.id, x]));
+// where a trick shows up on tests, for each level
 const where = x => x.lvs.map(l => `${LV[l]}: problems ${COLR[x.cols[l]]}`);
 
 /* ---------- page frame ---------- */
@@ -88,6 +90,7 @@ ${body}
 
 /* ---------- a problem, its blank and its answer ---------- */
 const LB = '\u0001\\underline{\\phantom{0000}}\u0002';
+// one example problem as HTML, with its answer when showAns
 function probHtml(p, showAns) {
   // a blank inside the problem is the answer blank, as in the print view; one at the very end is just the usual blank
   let h = p.p.h;
@@ -103,6 +106,7 @@ function probHtml(p, showAns) {
   const tail = `${p.pre ? esc(p.pre) : ''}${blank ? '<span class="blank"></span>' : ''}${p.suffix ? ' ' + esc(p.suffix) : ''}`;
   return `<div class="prob">${p.est ? '* ' : ''}${R(h)} ${tail}</div>${showAns ? `<p class="small" style="margin:6px 0 0">Answer: <span class="ans">${R(NS.keyHtml(p.a))}</span>${p.est ? ' <span class="faint">(integers in this range count)</span>' : ''}</p>` : ''}`;
 }
+// a "Show the answer" box with the answer and the shortcut
 const answerDetails = p =>
   `<details><summary>Show the answer</summary><p class="small" style="margin:6px 0 0"><span class="ans">${R(NS.keyHtml(p.a))}</span>${p.est ? ' <span class="faint">(integers in this range count)</span>' : ''}</p>${p.steps && p.steps.length ? `<ol class="steps">${p.steps.map(s => `<li>${R(s)}</li>`).join('')}</ol>` : ''}</details>`;
 
@@ -231,6 +235,7 @@ ${units
 /* ---------- the practice-test page ---------- */
 {
   const specs = TESTS.map(t => ({ ...t, spec: NS.readTestCode(t.code) }));
+  // a difficulty's name
   const dname = d => NS.DIFFS[NS.diffIdx(d)].name;
   const rows = specs
     .map(
@@ -238,12 +243,14 @@ ${units
         `<tr><td>${LV[t.spec.lv]}</td><td>${dname(t.spec.diff)}</td><td><a href="${t.file}">Download PDF</a></td><td><code>${t.code}</code></td></tr>`
     )
     .join('');
+  // the first problems of a level's first practice test, shown on the page
   const sample = lv => {
     const t = specs.find(s => s.spec.lv === lv);
     const probs = NS.buildTest(t.spec.lv, t.spec.seed, t.spec.cols, t.spec.diff).slice(0, 20);
     return `<ol class="sample">${probs.map(p => `<li${p.est ? ' class="star"' : ''}>${probHtml({ ...p, est: false }, false)}${answerDetails(p)}</li>`).join('')}</ol>
 <p class="small muted">These are problems 1–20 of the ${LV[lv].toLowerCase()} test with code <code>${t.code}</code>. The full test and its answer key are in the PDF above.</p>`;
   };
+  // what each column of a test covers, for a level
   const colList = lv =>
     `<ul class="cols">${[1, 2, 3, 4]
       .map(

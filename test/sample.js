@@ -1,3 +1,5 @@
+// Prints sample problems with their steps as plain text, for reading a generator's output.
+// Usage: node test/sample.js [generator ids, comma-separated] [how many per level]
 const NS = require('./load')();
 const strip = h =>
   h

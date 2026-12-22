@@ -1,0 +1,36 @@
+/* ===== styles/math-size.css: how large typeset math sits beside text ===== */
+/* KaTeX sizing: math sits a touch larger than the text around it, like a printed test */
+.katex {
+  font-size: 1.1em;
+}
+.prob .katex,
+.exq .katex,
+.next .ex .katex {
+  font-size: 1.1em;
+}
+.steps .katex,
+.note .katex,
+.how .katex,
+.spot .katex,
+.titem .katex {
+  font-size: 1.04em;
+}
+.q .qb .katex {
+  font-size: 1.12em;
+}
+.prob .katex-display,
+.q .katex-display {
+  margin: 0;
+}
+h1 .katex,
+h2 .katex,
+h3 .katex {
+  font-size: 1em;
+}
+.steps .katex-display {
+  display: inline;
+  margin: 0;
+}
+.fb {
+  font-family: var(--f-mono);
+}

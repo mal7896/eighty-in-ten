@@ -1,4 +1,4 @@
-/* ===== memorize: fact tables and flashcard items (no DOM) =====
+/* ===== memorize.js: fact tables and flashcard items (no DOM) =====
    Every value here is computed, never typed in by hand. test/memo.js checks them independently. */
 (function () {
   const { H, ans: A, q } = NS;
@@ -23,10 +23,12 @@
     return { pre, rep: digits.slice(at).join('') };
   }
   NS.decParts = decParts;
+  // k/n as a decimal in LaTeX, with a bar over the repeating part
   const decLatex = (k, n) => {
     const { pre, rep } = decParts(k, n);
     return rep ? `0.${pre}\\overline{${rep}}` : `0.${pre}`;
   };
+  // a percent in LaTeX, as a mixed number when it isn't whole (16 2/3%)
   const pctLatex = v => {
     // v is a Q (percent value)
     if (v.isInt()) return `${v.n}\\%`;
@@ -37,6 +39,7 @@
     if (t === 1) return `${Number(v.n) / d}\\%`; // terminating: 12.5%
     return `${H.Qf(v).l}\\%`;
   };
+  // small integer helpers, kept here so the facts don't depend on the generators: gcd, isPrime, smallest prime factor
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const isPrime = n => {
     if (n < 2) return false;
@@ -49,6 +52,7 @@
   };
 
   const SETS = [];
+  // registers a fact set: { id, title, build(level) → { rows of cells, items to drill } }
   const def = s => SETS.push(s);
 
   /* ---------- squares ---------- */
@@ -488,6 +492,7 @@
     ['Texas land and the cubit', 'labor of land (Texas)', 177, 'acres', { hs: true, approx: true }],
     ['Texas land and the cubit', 'Egyptian cubit', 17.72, 'inches', { hs: true, about: true }],
   ];
+  // "3/4" or 0.75 as an exact fraction
   const toQ = f => (typeof f === 'string' && f.includes('/') ? q(+f.split('/')[0], +f.split('/')[1]) : Q.from(f));
   NS.MEASURES = MEASURES;
   def({
@@ -540,6 +545,7 @@
   NS.MEMO = SETS;
   NS.MEMO_CORE = SETS.filter(x => !x.extra);
   const cache = {};
+  // a fact set's table and cards for a level (built once) / how fast an answer counts as known, in ms
   NS.memoBuild = (id, lv) => cache[id + lv] || (cache[id + lv] = SETS.find(s => s.id === id).build(lv));
   NS.memoFast = id => SETS.find(s => s.id === id).fast || 4000;
 

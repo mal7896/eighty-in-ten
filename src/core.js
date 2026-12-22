@@ -1,4 +1,4 @@
-/* ===== core: exact rationals, rng, markup, answer parsing/checking =====
+/* ===== core.js: exact rationals, rng, markup, answer parsing/checking =====
    The first file in the bundle. It creates the one global, NS, that every other file hangs its pieces on,
    and holds the parts that know nothing about the page:
      Q / q          exact fractions on BigInt, so 1/3 + 1/6 is 1/2 and never 0.49999…
@@ -11,6 +11,7 @@
 const NS = ((typeof globalThis !== 'undefined' ? globalThis : window).NS = {});
 
 /* ---------- exact rational numbers (BigInt) ---------- */
+// greatest common divisor of two BigInts
 function bgcd(a, b) {
   if (a < 0n) a = -a;
   if (b < 0n) b = -b;
@@ -21,6 +22,8 @@ function bgcd(a, b) {
   }
   return a;
 }
+// An exact fraction n/d of BigInts, always in lowest terms with d > 0. Q.of(3, 4) or frac(3, 4) makes 3/4.
+// Every operation returns a new Q.
 class Q {
   constructor(n, d = 1n) {
     n = BigInt(n);
@@ -34,6 +37,7 @@ class Q {
     this.n = n / g;
     this.d = d / g;
   }
+  // Q.of(n, d): from two integers / Q.from(x): from a Q, a BigInt, a number or a decimal string
   static of(n, d = 1) {
     return new Q(BigInt(n), BigInt(d));
   }
@@ -49,6 +53,7 @@ class Q {
       fp = m[3] || '';
     return new Q(sign * BigInt(ip + fp), 10n ** BigInt(fp.length));
   }
+  // arithmetic: o can be a Q, a number or a decimal string
   add(o) {
     o = Q.from(o);
     return new Q(this.n * o.d + o.n * this.d, this.d * o.d);
@@ -65,6 +70,7 @@ class Q {
     o = Q.from(o);
     return new Q(this.n * o.d, this.d * o.n);
   }
+  // the negative / absolute value / k-th power (k may be negative)
   neg() {
     return new Q(-this.n, this.d);
   }
@@ -77,6 +83,7 @@ class Q {
     for (let i = 0; i < Math.abs(k); i++) r = r.mul(b);
     return r;
   }
+  // comparisons: cmp is −1, 0 or 1; sign is the sign of the value
   cmp(o) {
     o = Q.from(o);
     const x = this.n * o.d - o.n * this.d;
@@ -91,15 +98,18 @@ class Q {
   sign() {
     return this.n < 0n ? -1 : this.n > 0n ? 1 : 0;
   }
+  // as a JavaScript number (approximate)
   num() {
     return Number(this.n) / Number(this.d);
   }
+  // does the decimal end (the denominator has no prime factors but 2 and 5)
   terminates() {
     let d = this.d;
     while (d % 2n === 0n) d /= 2n;
     while (d % 5n === 0n) d /= 5n;
     return d === 1n;
   }
+  // as text: "7/4" / mixed parts {neg, w, a, b} / "1 3/4" / "1.75" (null if the decimal repeats)
   toFracStr() {
     return this.d === 1n ? this.n.toString() : `${this.n}/${this.d}`;
   }
@@ -135,10 +145,12 @@ class Q {
   }
 }
 NS.Q = Q;
+// frac(n, d) in the generator files: a fraction from two integers
 const q = (n, d = 1) => Q.of(n, d);
 NS.q = q;
 
 /* ---------- seeded rng ---------- */
+// a small, fast random generator: the same seed always gives the same numbers
 function mulberry32(seed) {
   let a = seed >>> 0;
   return function () {
@@ -149,6 +161,8 @@ function mulberry32(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// Seeded random choices for generators: int(a, b) inclusive, pick(array), chance(p), sign() (±1),
+// shuffle(array) (a copy), distinct(n, a, b) (n different integers), f() (a float in [0, 1)).
 class Rng {
   constructor(seed) {
     this.seed = seed >>> 0;
@@ -184,9 +198,11 @@ class Rng {
   }
 }
 NS.Rng = Rng;
+// a fresh random seed (not repeatable): for new tests and rounds
 NS.newSeed = () => Math.floor(Math.random() * 4294967296) >>> 0;
 
 /* ---------- small math helpers ---------- */
+// Maths in the generator files: integer helpers
 const M = (NS.M = {
   gcd(a, b) {
     a = Math.abs(a);
@@ -230,6 +246,7 @@ const M = (NS.M = {
     for (let i = 2; i <= n; i++) r *= i;
     return r;
   },
+  // combinations and permutations
   C(n, k) {
     if (k < 0 || k > n) return 0;
     let r = 1;
@@ -241,6 +258,7 @@ const M = (NS.M = {
     for (let i = 0; i < k; i++) r *= n - i;
     return r;
   },
+  // the digits of n, as numbers
   digits(n) {
     return String(Math.abs(n)).split('').map(Number);
   },
@@ -259,15 +277,18 @@ const M = (NS.M = {
    t (ASCII arithmetic, used by the tests to re-evaluate prompts) and l (pure LaTeX). */
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 NS.esc = esc;
+// 1 → "1st", 12 → "12th", 23 → "23rd"
 NS.ord = n => {
   const v = Math.abs(n) % 100;
   const s = v >= 11 && v <= 13 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[v % 10] || 'th';
   return n + s;
 };
+// Prompt markup: math sits between LM (\u0001) and RM (\u0002) as LaTeX; everything else is HTML text
 const LM = '\u0001',
   RM = '\u0002';
 NS.LM = LM;
 NS.RM = RM;
+// wraps LaTeX in the markers
 const mk = latex => LM + latex + RM;
 NS.m = mk;
 /* unicode text → LaTeX */
@@ -319,6 +340,7 @@ function mathify(s) {
   return t;
 }
 NS.mathify = mathify;
+// any prompt part (a string, a number, or a Prompt piece) as a piece: { h: markup, t: plain text, l: LaTeX }
 function piece(x) {
   if (x && typeof x === 'object' && 'h' in x) {
     if (!('l' in x)) x.l = mathify(x.h.replace(/\u0001|\u0002/g, ''));
@@ -331,11 +353,14 @@ function piece(x) {
     l: mathify(s),
   };
 }
+// Prompt in the generator files: builds prompts out of pieces. Each method returns { h, t, l }.
 const H = (NS.H = {
+  // joins pieces: Prompt.cat('If x = ', Prompt.n(4), ', then …')
   cat(...ps) {
     const a = ps.map(piece);
     return { h: a.map(p => p.h).join(''), t: a.map(p => p.t).join(''), l: a.map(p => p.l).join('') };
   },
+  // LaTeX as math / markup as is / a number with thousands commas
   L(latex, t = '') {
     return { h: mk(latex), t, l: latex };
   },
@@ -346,6 +371,7 @@ const H = (NS.H = {
     const f = M.fmt(x);
     return { h: f.replace(/^-/, '−'), t: String(x), l: mathify(f) };
   },
+  // a stacked fraction / a mixed number / a value as a mixed number (Qf) or improper fraction (Qi)
   frac(a, b) {
     const A = piece(a),
       B = piece(b);
@@ -372,6 +398,7 @@ const H = (NS.H = {
     const l = `${neg ? '-' : ''}\\frac{${neg ? -x.n : x.n}}{${x.d}}`;
     return { h: mk(l), t: neg ? `(-(${-x.n}/${x.d}))` : `((${x.n})/(${x.d}))`, l };
   },
+  // powers, roots, a number in base b, parentheses, repeating decimals, absolute value, floor
   pow(b, e) {
     const B = piece(b),
       E = piece(e);
@@ -414,6 +441,7 @@ const H = (NS.H = {
     const l = `[\\![${X.l}]\\!]`;
     return { h: mk(l), t: `floor(${X.t})`, l };
   },
+  // a decimal without the leading 0 (.25), as UIL writes them / a single symbol such as π
   dec(x) {
     const s = typeof x === 'string' ? x : Q.from(x).toDecStr();
     const d = s.replace(/^(-?)0\./, '$1.');
@@ -452,6 +480,7 @@ NS.latexPlain = function (l) {
 };
 // the article before a number: an 8, an 11, an 18, an 80, a 7
 NS.an = v => (/^(8|1[18](?!\d))/.test(String(v)) ? 'an' : 'a');
+// "A" or "An" to start a sentence
 NS.An = v => (NS.an(v) === 'an' ? 'An' : 'A');
 // LaTeX → readable Unicode text, for copying a problem: x², ∛27, (x − 1)/(x + 1), lim(x→2), Σ(k=1 to 7), |a b; c d|
 NS.latexText = (function () {
@@ -556,7 +585,9 @@ NS.latexText = (function () {
     'min',
   ];
   const BIG = { lim: 'lim', sum: 'Σ', prod: 'Π', int: '∫', iint: '∬' };
+  // a word, number or symbol that needs no spaces around it
   const tight = s => /^[\w.!′°π⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ⁻₀₁₂₃₄₅₆₇₈₉]+$/.test(s);
+  // converts one LaTeX string to readable text
   function convert(s) {
     let out = '',
       i = 0;
@@ -788,6 +819,7 @@ const MATHWORDS = new Set([
   'mod',
 ]);
 const OPS = /[=+\-−×÷·\/^<>≤≥≡≈²³⁻√π∪∩⟨⟩θ∞|]/;
+// splits prose into words, numbers and symbols, so math written as text can be typeset
 function runsOf(text, prevMath) {
   const toks =
     text.match(/\d+-[A-Za-z]+(?:-[A-Za-z]+)*|[A-Za-z]+(?:['’-][A-Za-z]+)*|\d[\d,]*(?:\.\d+)?|\.\d+|\s+|[\s\S]/g) || [];
@@ -795,6 +827,7 @@ function runsOf(text, prevMath) {
   let seg = [];
   let segAll = null,
     firstIdx = -1;
+  // is token k a binary operator (not a minus sign on a number)
   const isOp = (tks, k) => {
     // is token k a real (binary) operator?
     const tk = tks[k];
@@ -807,6 +840,7 @@ function runsOf(text, prevMath) {
     }
     return true;
   };
+  // typesets the run of tokens collected so far
   const flush = () => {
     if (!seg.length) return;
     let a = 0,
@@ -838,6 +872,7 @@ function runsOf(text, prevMath) {
   return out.filter(x => x.s !== '');
 }
 const KCACHE = new Map();
+// LaTeX to HTML with KaTeX, cached, with a spoken label for screen readers
 function tex(latex, display) {
   const key = (display ? 'D' : 'T') + latex;
   if (KCACHE.has(key)) return KCACHE.get(key);
@@ -869,6 +904,8 @@ function tex(latex, display) {
   return html;
 }
 NS.tex = tex;
+// Prompt markup to HTML: typesets the math between the markers, leaves the text. opts.display: larger math;
+// opts.dollars: $…$ in lesson text is math too.
 NS.render = function (str, opts = {}) {
   if (str === undefined || str === null) return '';
   let s = String(str);
@@ -931,12 +968,14 @@ NS.render = function (str, opts = {}) {
 // trick titles and lesson text use $…$ for LaTeX
 NS.rich = (s, small) =>
   NS.render(small ? s : String(s).replace(/\\tfrac/g, '\\frac'), { dollars: true, display: !small });
+// lesson text with $…$ math as plain text
 NS.plain = s => String(s).replace(/\$([^$]+)\$/g, (m0, l) => NS.latexPlain(l));
 
 /* ---------- answer specs ----------
    {type:'num', v:Q, form:'any'|'mixed'|'frac'|'dec'|'int', est:false}
    {type:'text', v:'MCMXC', alts:[...], kind:'roman'|'base'|'complex'|'pair'|'word'}
 */
+// Answer in the generator files: Answer.num(value, form) / Answer.est(value) / Answer.text(value, kind, alts)
 NS.ans = {
   num(v, form = 'any') {
     return { type: 'num', v: Q.from(v), form };
@@ -988,6 +1027,7 @@ NS.parseInput = function (raw) {
   return { kind: 'text', s };
 };
 
+// a typed text answer, tidied for comparing (case, spaces and dashes, by kind)
 function normText(s, kind) {
   let t = String(s).trim().replace(/[−–—]/g, '-').replace(/\s+/g, '');
   if (kind === 'roman') return t.toUpperCase();

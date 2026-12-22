@@ -3,16 +3,17 @@
 # the round summary, on the test sheet and on the Progress page.
 import asyncio, sys, os
 from playwright.async_api import async_playwright
+from browser import PAGE, SHOTS, launch
 fails = []
 SHOT = os.environ.get('SHOTS')  # a folder for screenshots, if wanted
 def check(c, msg):
     if not c: fails.append(msg); print('FAIL', msg)
 async def m():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         pg = await b.new_page(viewport={'width': 1100, 'height': 900}, device_scale_factor=2 if SHOT else 1); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/ns/dist/preview.html')
+        await pg.goto(PAGE)
         await pg.evaluate("()=>{localStorage.setItem('eighty-in-ten:v1', JSON.stringify({v:1,level:'hs',settings:{},levels:{ms:{tricks:{},tests:[],days:{},misses:[]},hs:{tricks:{},tests:[],days:{},misses:[]}}})); location.reload()}")
         await pg.wait_for_function("window.NS && NS._state")
         # make every trick on the first 20 problems of a test "Accurate": 12 right of 12 at Contest

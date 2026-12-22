@@ -1,0 +1,256 @@
+/* ===== styles/tests.css: the test menu, test codes, the test sheet while taking it, results ===== */
+.codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 36px;
+}
+@media (max-width: 720px) {
+  .codes {
+    grid-template-columns: 1fr;
+  }
+}
+.codebox {
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  min-width: 0;
+}
+.codebox label,
+.codebox > b {
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.field {
+  font-family: var(--f-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 8px 12px;
+  min-height: 42px;
+  width: 11em;
+  max-width: 100%;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+.field::placeholder {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+.field:hover {
+  border-color: var(--ink-3);
+}
+.field:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  border-color: var(--ink);
+}
+.field[aria-invalid='true'] {
+  border-color: var(--bad);
+}
+.fieldmsg {
+  color: var(--bad);
+}
+.teamcode {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 12px 0 8px;
+}
+.teamcode .mono {
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  user-select: all;
+}
+.tcode {
+  letter-spacing: 0.04em;
+}
+
+/* ---------- test sheet: the paper ---------- */
+.sheet-top {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 15;
+  background: var(--bg);
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.sheet-top .clock {
+  font-size: 1.6rem;
+  text-align: left;
+}
+@media (max-width: 520px) {
+  .sheet-top .tcode {
+    display: none;
+  }
+}
+.pagehead.eyebrow,
+p.pagehead {
+  margin: 22px 0 8px;
+}
+p.pagehead:first-child {
+  margin-top: 0;
+}
+.sheet {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 6px 0;
+  columns: 2;
+  column-gap: 0;
+  column-rule: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(28, 27, 24, 0.05);
+}
+@media (max-width: 860px) {
+  .sheet {
+    columns: 1;
+  }
+}
+.q {
+  break-inside: avoid;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 4px 6px;
+  padding: 11px 18px 13px 10px;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+}
+.q .qn {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+  padding-top: 4px;
+  text-align: right;
+}
+.q .qn .s {
+  color: var(--ink);
+  font-weight: 700;
+}
+.q .qb {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.q .qb .t {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.q .qb .t.long {
+  font-size: 0.98rem;
+}
+.q .ans {
+  width: 6.5em;
+  font-size: 1.02rem;
+}
+/* the problem you're on: highlighted, the one standout while you work */
+.q.cur {
+  background: linear-gradient(90deg, var(--hi-soft), transparent 85%);
+  box-shadow: inset 3px 0 0 var(--hi);
+}
+.q.mark-ok .qn::after {
+  content: ' ✓';
+  color: var(--ok);
+  font-weight: 700;
+}
+.q.mark-bad .qn::after,
+.q.mark-skip .qn::after {
+  content: ' ✗';
+  color: var(--bad);
+  font-weight: 700;
+}
+.q .keyline {
+  grid-column: 2;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.q .keyline .m {
+  color: var(--ink);
+}
+.q .why {
+  grid-column: 2;
+}
+.q.after {
+  opacity: 0.5;
+}
+
+/* ---------- results ---------- */
+.res-top {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 32px;
+  align-items: center;
+}
+@media (max-width: 640px) {
+  .res-top {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+.big {
+  font-family: var(--f-display);
+  font-size: clamp(3.2rem, 2.2rem + 4vw, 4.8rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 14px 20px;
+}
+.kv div {
+  border-left: 1px solid var(--line-2);
+  padding-left: 12px;
+}
+.kv b {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.kv span {
+  font-size: 0.82rem;
+  color: var(--ink-2);
+}
+.cols4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.cols4 div {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.cols4 b {
+  font-variant-numeric: tabular-nums;
+}
+.misslist details {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.misslist summary {
+  cursor: pointer;
+}
+.misslist summary:hover {
+  color: var(--ink);
+}

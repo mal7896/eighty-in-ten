@@ -1,0 +1,411 @@
+/* ===== styles/components.css: shared pieces: cards, buttons, status labels, typeset math, the answer blank ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 20px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: var(--r-sm);
+  padding: 9px 16px;
+  font-weight: 600;
+  border: 1px solid var(--btn);
+  background: var(--btn);
+  color: var(--btn-ink);
+  min-height: 42px;
+  text-decoration: none;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.btn:hover {
+  background: var(--btn-hover);
+  border-color: var(--btn-hover);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn.hi {
+  background: var(--btn);
+}
+.btn.hi:hover {
+  background: var(--btn-hover);
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+.btn.ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--ink-3);
+}
+.btn.small {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+.btn.link {
+  background: none;
+  border-color: transparent;
+  color: var(--ink);
+  padding: 4px 2px;
+  min-height: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+.btn.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+}
+.btn[disabled],
+.btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.btn[aria-busy='true'] {
+  cursor: progress;
+  opacity: 0.75;
+}
+.btn[aria-busy='true']::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.kbd {
+  font-family: var(--f-mono);
+  font-size: 0.72rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 4px;
+  opacity: 0.55;
+  font-weight: 400;
+}
+/* status: a small dot and a word, not a badge */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.pill::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line-2);
+  flex: none;
+}
+.pill.learning::before {
+  background: var(--warn);
+}
+.pill.solid::before {
+  background: var(--ink);
+}
+.pill.fast::before {
+  background: var(--ok);
+}
+.pill.upnext {
+  background: linear-gradient(transparent 14%, var(--hi) 14%, var(--hi) 90%, transparent 90%);
+  color: var(--hi-ink);
+  padding: 0 4px;
+}
+.pill.upnext::before {
+  display: none;
+}
+.pill.hardok {
+  margin-left: 10px;
+  color: var(--ink);
+}
+.pill.hardok::before {
+  background: none;
+  border: 1.5px solid var(--ink);
+  width: 6px;
+  height: 6px;
+}
+.seg {
+  display: inline-flex;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 3px;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.seg button {
+  border: 1px solid transparent;
+  background: none;
+  padding: 6px 13px;
+  border-radius: 4px;
+  font-weight: 600;
+  color: var(--ink-2);
+  min-height: 34px;
+  font-size: 0.92rem;
+}
+.seg button:hover {
+  color: var(--ink);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line-2);
+}
+.nobr {
+  white-space: nowrap;
+}
+mark {
+  background: linear-gradient(transparent 12%, var(--hi) 12%, var(--hi) 88%, transparent 88%);
+  color: var(--hi-ink);
+  padding: 0 3px;
+}
+.back {
+  background: none;
+  border: 0;
+  color: var(--ink-2);
+  font-weight: 600;
+  padding: 4px 0;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 0.92rem;
+}
+.back:hover {
+  color: var(--ink);
+}
+.empty {
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r);
+  padding: 20px 22px;
+  color: var(--ink-2);
+  background: transparent;
+}
+.rule {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+
+/* ---------- math typesetting ---------- */
+.m {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums;
+}
+.fr {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.1;
+  margin: 0 0.12em;
+  font-size: 0.9em;
+}
+.fr .nu {
+  border-bottom: 0.08em solid currentColor;
+  padding: 0 0.2em 0.05em;
+}
+.fr .de {
+  padding: 0.05em 0.2em 0;
+}
+.mw {
+  margin-right: 0.05em;
+}
+.rt {
+  display: inline-flex;
+  align-items: stretch;
+  white-space: nowrap;
+}
+.rt .rs {
+  font-size: 1.1em;
+  line-height: 1;
+  padding-right: 1px;
+}
+.rt .ri {
+  font-size: 0.55em;
+  margin-right: -0.45em;
+  margin-top: -0.1em;
+}
+.rt .rad {
+  border-top: 0.08em solid currentColor;
+  padding: 0.05em 0.15em 0;
+}
+.ol {
+  text-decoration: overline;
+}
+sup,
+sub {
+  font-size: 0.62em;
+  line-height: 0;
+}
+.mat {
+  display: inline-flex;
+  vertical-align: middle;
+  padding: 0 0.35em;
+  margin: 0 0.15em;
+  position: relative;
+}
+.mat.det {
+  border-left: 0.09em solid currentColor;
+  border-right: 0.09em solid currentColor;
+}
+.mat.brk::before,
+.mat.brk::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.3em;
+  border: 0.09em solid currentColor;
+}
+.mat.brk::before {
+  left: 0;
+  border-right: 0;
+}
+.mat.brk::after {
+  right: 0;
+  border-left: 0;
+}
+.mat .mg {
+  display: grid;
+  grid-template-columns: repeat(var(--c), auto);
+  gap: 0.05em 0.7em;
+  font-size: 0.85em;
+  text-align: center;
+  padding: 0.15em 0;
+}
+.lim {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  vertical-align: middle;
+  margin-right: 0.15em;
+}
+.lim .lu {
+  font-size: 0.55em;
+  margin-top: 0.15em;
+}
+.int {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.int .is {
+  font-size: 1.6em;
+  line-height: 1;
+}
+.int .il {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.6em;
+  height: 2.7em;
+  margin-left: 0.1em;
+  margin-right: 0.25em;
+  line-height: 1;
+}
+.or {
+  color: var(--ink-3);
+  font-family: var(--f-body);
+  font-size: 0.85em;
+}
+
+/* ---------- answer blank: a ruled line, like the sheet ---------- */
+.blank {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.ans {
+  font-family: var(--f-mono);
+  font-size: inherit;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink-3);
+  background: transparent;
+  padding: 2px 6px 3px;
+  width: 7.5em;
+  min-width: 0;
+  border-radius: 0;
+  color: var(--ink);
+  text-align: center;
+  caret-color: var(--ink);
+  transition:
+    border-color 0.12s,
+    background-color 0.12s;
+}
+.ans:hover {
+  border-bottom-color: var(--ink-2);
+}
+.ans:focus {
+  outline: none;
+  border-bottom: 2px solid var(--ink);
+  background: var(--surface-2);
+}
+.ans.ok {
+  border-bottom-color: var(--ok);
+  color: var(--ok);
+  background: transparent;
+}
+.ans.bad {
+  border-bottom-color: var(--bad);
+  color: var(--bad);
+  background: transparent;
+}
+.ans[disabled] {
+  opacity: 1;
+}
+.suffix {
+  color: var(--ink-2);
+  font-size: 0.8em;
+}
+.formhint {
+  color: var(--ink-3);
+  font-size: 0.78em;
+  font-family: var(--f-body);
+}
+.preview {
+  min-height: 1.6em;
+  color: var(--ink-3);
+  font-size: 0.9rem;
+}

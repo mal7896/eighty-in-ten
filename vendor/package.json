@@ -1,7 +1,7 @@
 {
   "name": "vendor",
   "version": "1.0.0",
-  "description": "Libraries used to build and check Eighty in Ten. KaTeX is bundled into the page; esbuild shrinks the built page and checks that a cleanup changed only comments and whitespace (tools/samecode.js); Prettier formats the code.",
+  "description": "Libraries used to build and check Eighty in Ten. KaTeX is bundled into the page; esbuild shrinks the built page; Prettier formats the code; esbuild, espree and eslint-scope let tools/samecode.js prove that a cleanup changed only comments, formatting, file layout and local names.",
   "author": "",
   "license": "ISC",
   "dependencies": {
@@ -9,6 +9,8 @@
   },
   "devDependencies": {
     "esbuild": "0.23.1",
-    "prettier": "3.3.3"
+    "prettier": "3.3.3",
+    "eslint-scope": "7.2.2",
+    "espree": "9.6.1"
   }
 }

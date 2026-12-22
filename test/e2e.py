@@ -1,14 +1,15 @@
+# Browser run of the main paths: a practice round with its summary, a full test with results, and Progress.
+# Run after python3 build.py:  python3 test/e2e.py
 import asyncio, json
 from playwright.async_api import async_playwright
-URL='file:///home/claude/ns/dist/preview.html'
-OUT='/tmp/claude-0/-home-claude/95553048-2e74-515a-bf44-6ee128d0757f/scratchpad/shots/'
+from browser import PAGE, SHOTS, launch
 ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : p.a.form==='money' ? NS.money(p.a.v).replace('−','-') : p.a.form==='dec' && !p.a.v.isInt() ? p.a.v.toDecStr().replace(/^(-?)0\\./,'$1.') : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         pg = await (await b.new_context(viewport={'width':1200,'height':850})).new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto(URL); await pg.wait_for_timeout(200)
+        await pg.goto(PAGE); await pg.wait_for_timeout(200)
         await pg.click('[data-lv="ms"]')
         # lesson flow: answer 5 (4 right, 1 wrong)
         await pg.wait_for_timeout(200); await pg.click('[data-go="t"]'); await pg.wait_for_timeout(300)
@@ -28,7 +29,7 @@ async def main():
             if i % 6 == 0: await pg.keyboard.press('Enter'); await pg.wait_for_timeout(120)
         t = await pg.inner_text('main'); assert '% ' in t or '%' in t
         assert '16 of 20 right' in t, t[:300]
-        await pg.screenshot(path=OUT+'e2e_summary.png', full_page=True)
+        await pg.screenshot(path=f'{SHOTS}/e2e_summary.png', full_page=True)
         # redo misses
         await pg.click('[data-act="redoMissed"]'); await pg.wait_for_timeout(200)
         q = await pg.evaluate("NS._state.session.queue.length"); assert q == 3, q
@@ -51,9 +52,9 @@ async def main():
         await pg.evaluate("NS._state.test.dur = 1"); await pg.wait_for_timeout(700)
         res = await pg.evaluate("NS._state.test.res"); print('column test result', {k: res[k] for k in ('last','correct','wrong','skipped','score')})
         assert res['correct'] == 10 and res['wrong'] == 1 and res['skipped'] == 1 and res['score'] == 50 - 8, res
-        await pg.screenshot(path=OUT+'e2e_results.png', full_page=False)
+        await pg.screenshot(path=f'{SHOTS}/e2e_results.png', full_page=False)
         # progress page renders with data
-        await pg.click('.nav [data-go="progress"]'); await pg.wait_for_timeout(200); await pg.screenshot(path=OUT+'e2e_progress.png', full_page=True)
+        await pg.click('.nav [data-go="progress"]'); await pg.wait_for_timeout(200); await pg.screenshot(path=f'{SHOTS}/e2e_progress.png', full_page=True)
         await pg.click('[data-act="resetAsk"]'); await pg.click('[data-act="resetNo"]')
         # leaving a test asks first
         await pg.click('.nav [data-go="test"]'); await pg.click('[data-act="testMenu"]') if await pg.query_selector('[data-act="testMenu"]') else None

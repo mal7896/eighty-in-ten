@@ -1,4 +1,4 @@
-// Independent checks for the generators in gens_ms.js (middle school types from TMSCA tests).
+// Independent checks for the generators in src/generators/middle-school.js (middle school types from TMSCA tests).
 // Each recomputes the answer another way: brute force over integers, floating point, or a
 // formula the generator doesn't use. V returns a value to compare; F returns true/false.
 module.exports = function (NS) {

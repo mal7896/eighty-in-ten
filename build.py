@@ -6,18 +6,26 @@
 # Run: python3 build.py   (needs vendor/node_modules for KaTeX: cd vendor && npm install)
 import pathlib, re, base64
 root = pathlib.Path(__file__).parent
-# the scripts, in load order: core first (it creates NS), then every generator, the lessons, the engine
-# (which indexes the generators and lessons), memorize, and the app last
-order = ['core.js','gens_mult.js','gens_frac.js','gens_nt.js','gens_alg.js','gens_geo.js','gens_misc.js','gens_calc.js','gens_est.js','gens_more.js','gens_uil.js','gens_uil2.js', 'gens_ms.js', 'gens_new.js','tricks.js','engine.js','memo.js','app.js']
-js = '\n'.join((root/'src'/f).read_text() for f in order)
-css = (root/'src'/'style.css').read_text()
-# Shrink the bundled code and styles for the page: esbuild drops comments, spaces and line breaks and tidies
-# trivial syntax, but keeps every name, so an error still points at the real function. src/ stays as written;
-# only the built page is compact. Without esbuild (cd vendor && npm install) the page is built unshrunk.
+# The source files, in load order, are listed in src/files.json:
+#   scripts  core first (it creates NS), then every generator, the lessons, the engine (which indexes the
+#            generators and lessons) and memorize. Each wraps itself in (function () { … })().
+#   app      the page code, split by screen. They're joined inside one (function () { … })() here, so they
+#            share one scope: a helper defined in app/helpers.js is visible in app/tests.js.
+#   styles   the stylesheets, in cascade order (a later file wins a tie)
+import json
+files = json.loads((root/'src'/'files.json').read_text())
+read = lambda f: (root/'src'/f).read_text()
+js = '\n'.join(map(read, files['scripts'])) + '\n(function () {\n' + '\n'.join(map(read, files['app'])) + '\n})();\n'
+css = '\n'.join(map(read, files['styles']))
+# Shrink the bundled code and styles for the page: esbuild drops comments, spaces and line breaks, tidies
+# trivial syntax, and shortens local variable names (the source can use long, descriptive names at no cost to
+# the page). Names on NS and everything else that's shared stay as written. src/ stays as written; only the
+# built page is compact. Without esbuild (cd vendor && npm install) the page is built unshrunk.
 esb = root/'vendor'/'node_modules'/'.bin'/'esbuild'
 def shrink(code, loader):
     import subprocess
-    r = subprocess.run([str(esb), f'--loader={loader}', '--minify-whitespace', '--minify-syntax', '--log-level=warning'], input=code, capture_output=True, text=True)
+    flags = ['--minify'] if loader == 'js' else ['--minify-whitespace', '--minify-syntax']
+    r = subprocess.run([str(esb), f'--loader={loader}', *flags, '--log-level=warning'], input=code, capture_output=True, text=True)
     if r.returncode: raise SystemExit('esbuild could not shrink the ' + loader + ':\n' + r.stderr)
     return r.stdout
 if esb.exists():

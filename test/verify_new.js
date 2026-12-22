@@ -1,4 +1,4 @@
-// Independent checks for gens_new.js. Each recomputes the answer without the generator's shortcut:
+// Independent checks for src/generators/newer-types.js. Each recomputes the answer without the generator's shortcut:
 // floating point for roots and trig, brute force for congruences and divisor sums, BigInt powers.
 module.exports = function (NS) {
   const { q } = NS;

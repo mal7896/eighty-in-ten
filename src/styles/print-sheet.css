@@ -1,0 +1,268 @@
+/* ===== styles/print-sheet.css: printed tests, keys and worksheets in the exact UIL layout ===== */
+/* ---- printable test: the UIL sheet ----
+   Every size and position here is taken from real UIL tests (2019–2026), in points. The screen shows the page
+   with its margins as padding; in print the same margins come from @page, so the two lay out identically. */
+.paper {
+  --uk: 1;
+  display: grid;
+  gap: calc(24px * var(--uk));
+  margin-top: 22px;
+  justify-content: start;
+}
+.upage {
+  --ufs: 11pt;
+  --ugap: 0.53em;
+  --times: 'Times New Roman', Tinos, 'Liberation Serif', Times, serif;
+  --arial: Arial, Arimo, 'Liberation Sans', Helvetica, sans-serif;
+  width: 612pt;
+  height: 792pt;
+  padding: 36pt 22pt 30pt 18pt;
+  background: #fff;
+  color: #000;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  position: relative;
+  font-family: var(--times);
+  font-weight: 700;
+  font-size: var(--ufs);
+  line-height: 1.17;
+  zoom: var(--uk);
+  -webkit-font-smoothing: auto;
+}
+.upage .katex {
+  font-size: 1em;
+}
+.upage .katex :is(.mord, .mbin, .mrel, .mopen, .mclose, .mpunct, .minner, .mop):not(.op-symbol):not(.amsrm),
+.upage .katex .mathnormal,
+.upage .katex .mathit,
+.upage .katex .text {
+  font-family: var(--times), KaTeX_Main !important;
+  font-weight: 700;
+  font-style: normal;
+}
+.upage .katex .mathnormal {
+  margin-right: 0 !important;
+}
+.upage .katex .kp {
+  font-family: KaTeX_Main !important;
+  font-weight: 700;
+}
+.upage .katex .mfrac {
+  font-size: 1.1em;
+}
+.upage .dmath .katex .mfrac {
+  font-size: 1em;
+}
+.dmath {
+  display: inline-block;
+}
+/* header lines: each sits where the real sheet puts it (line-height = the font's own height, so top = the text's top) */
+.uhd {
+  position: relative;
+  height: 243.5pt;
+}
+.ukh {
+  position: relative;
+  height: 70.7pt;
+}
+.ua2 {
+  position: absolute;
+  white-space: nowrap;
+}
+.ua2.ctr {
+  text-align: center;
+}
+.t14 {
+  font-size: 14pt;
+  line-height: 1.107;
+}
+.t12b {
+  font-size: 12pt;
+  line-height: 1.107;
+}
+.t11b {
+  font-size: 11pt;
+  line-height: 1.107;
+}
+.t10b {
+  font-size: 10pt;
+  line-height: 1.18;
+}
+.a10 {
+  font-family: var(--arial);
+  font-weight: 400;
+  font-size: 10pt;
+  line-height: 1.117;
+}
+.a8b {
+  font-family: var(--arial);
+  font-weight: 700;
+  font-size: 8pt;
+  line-height: 1.117;
+}
+.a9b {
+  font-family: var(--arial);
+  font-weight: 700;
+  font-size: 9pt;
+  line-height: 1.117;
+}
+.udir {
+  font-weight: 400;
+  font-size: 10pt;
+  line-height: 11.7pt;
+  white-space: normal;
+  text-align: justify;
+}
+.udir b {
+  font-weight: 700;
+}
+/* the full test's directions break where the real sheet's do, each line justified */
+.udir .jl {
+  display: block;
+  text-align: justify;
+  text-align-last: justify;
+}
+.udir .jlast {
+  display: block;
+}
+/* problem columns: numbers right-aligned at 45.5pt and 337.1pt from the page edge, text 5.5pt after them,
+   answer lines ending at 293pt and 588.3pt (583pt on the back) */
+.ucols {
+  display: grid;
+  grid-template-columns: 275pt 278.7pt;
+  column-gap: 16.6pt;
+  align-items: start;
+}
+.up1 .ucols {
+  margin-top: calc(5.85pt - var(--ugap));
+}
+.up2 .ucols {
+  grid-template-columns: 275pt 273.4pt;
+  margin-top: calc(3.35pt - var(--ugap));
+}
+.uq {
+  display: grid;
+  grid-template-columns: 27.5pt minmax(0, 1fr);
+  column-gap: 5.5pt;
+  align-items: baseline;
+  padding: var(--ugap) 0;
+  break-inside: avoid;
+}
+.un {
+  text-align: right;
+  white-space: nowrap;
+}
+.ut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-width: 0;
+}
+.ua {
+  white-space: pre;
+  max-width: 100%;
+} /* a real space ends each word, so copied text keeps its spaces */
+.ub {
+  flex: 1 0 0.55in;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3em;
+  margin-left: 0.25em;
+}
+.ub i {
+  flex: 1;
+  height: 1em;
+  border-bottom: 0.75pt solid #000;
+}
+.ub .sx {
+  white-space: nowrap;
+}
+/* answer key: four columns on a 2-inch grid, numbers right-aligned at 60.5, 204.5, 348 and 492pt */
+.ukcols {
+  display: grid;
+  grid-template-columns: 144pt 144pt 144pt minmax(0, 1fr);
+  margin-left: 15pt;
+}
+/* nothing may reach past the right margin: a browser shrinks every page to fit the widest thing on it */
+.uhd,
+.ukh,
+.ucols,
+.ukcols {
+  max-width: 100%;
+}
+.ukcols.k2 {
+  grid-template-columns: repeat(2, 144pt);
+}
+.ukcols > div {
+  margin-top: calc(5.85pt - var(--ugap));
+}
+.uk {
+  display: grid;
+  grid-template-columns: 27.5pt minmax(0, 1fr);
+  column-gap: 5.5pt;
+  align-items: baseline;
+  padding: var(--ugap) 0;
+  font-size: 11pt;
+}
+.uk .ukv {
+  padding-right: 6pt;
+}
+.upage .or {
+  font-family: var(--times);
+  color: #000;
+}
+@page {
+  size: letter;
+  margin: 36pt 22pt 30pt 18pt;
+}
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  :root {
+    padding: 0 !important;
+  }
+  body::before {
+    display: none !important;
+  }
+  header.top,
+  nav.tabbar,
+  .noprint,
+  .foot,
+  #confirmbar,
+  .toast,
+  .dock {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+  .paper {
+    display: block;
+    margin: 0;
+  }
+  .upage {
+    zoom: 1 !important;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+  }
+  .upage:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
+.dmath {
+  display: inline-block;
+}

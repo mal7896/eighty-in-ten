@@ -67,6 +67,7 @@ self.addEventListener('message', e => {
 });
 
 const scope = new URL(self.registration.scope);
+// is this request for the app page itself
 const isApp = url =>
   url.origin === scope.origin && (url.pathname === scope.pathname || url.pathname === scope.pathname + 'index.html');
 

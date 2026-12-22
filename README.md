@@ -11,14 +11,14 @@ For how the parts fit together, see [ARCHITECTURE.md](ARCHITECTURE.md). For addi
 
 | Path | What it is |
 | --- | --- |
-| `src/` | Source: `core.js` (exact fractions, rendering), `gens_*.js` (problem generators; `gens_new.js` has the newest types), `tricks.js` (lessons), `engine.js` (tests, codes, progress), `memo.js` (Memorize), `app.js` (interface), `style.css` |
+| `src/` | Source, listed in load order in `src/files.json`: `core.js` (exact fractions, rendering, answer checking), `generators/` (one file per topic of problem types), `tricks.js` (lessons), `engine.js` (tests, codes, progress), `memorize.js` (fact sets), `app/` (one file per screen), `styles/` |
 | `build.py` | Bundles `src/` into one HTML page (shrunk with esbuild; `src/` stays readable), then runs `tools/site.js` |
 | `docs/` | The built site that GitHub Pages serves: the app (`index.html`), a page for every trick (`tricks/`), the practice-test page with printable PDFs (`practice-tests/`), `sitemap.xml` and the icons |
-| `tools/` | `site.js` writes the trick and practice-test pages and the sitemap; `pdfs.py` prints the practice tests (`tests.json`) and worksheets to PDF; `sw.js` is the offline service worker; `samecode.js` checks a cleanup changed only comments and formatting |
+| `tools/` | `site.js` writes the trick and practice-test pages and the sitemap; `pdfs.py` prints the practice tests (`tests.json`) and worksheets to PDF; `sw.js` is the offline service worker; `samecode.js` checks a cleanup changed only comments, formatting, file layout and local names |
 | `src/icons/`, `src/public/` | Icons, and files that must sit at the site root (the Google Search Console check file); copied into `docs/` |
 | `dist/` | Other build outputs (artifact page and a local preview) |
 | `test/` | Checks: every generator against independent answers, KaTeX rendering, Memorize, goal plans, progress transfer, difficulty, and browser run-throughs |
-| `vendor/` | KaTeX, plus Prettier and esbuild for formatting and the `samecode.js` check (`npm install` here) |
+| `vendor/` | KaTeX, plus Prettier, esbuild, espree and eslint-scope for formatting, shrinking and the `samecode.js` check (`npm install` here) |
 
 ## Build
 
@@ -43,7 +43,7 @@ node test/team.js         # result codes: round trips, scores, typo detection
 node test/worksheets.js   # every worksheet has 20 different problems
 node test/transfer.js
 node test/difficulty.js   # difficulty levels: ordering, variety, and match to real tests (test/real_profile.json)
-python3 test/e2e.py       # browser run-through (needs Playwright + Chrome)
+python3 test/e2e.py       # browser run-through (needs Playwright + Chrome; set CHROME to its path if it isn't /usr/bin/google-chrome)
 python3 test/e2e_difficulty.py
 python3 test/e2e_features.py   # answering modes, round length, warm-up, estimation, picker, printing
 python3 test/e2e_display.py    # Display and reading: text size, contrast, font, motion, number pad

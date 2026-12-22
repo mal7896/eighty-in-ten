@@ -1,0 +1,178 @@
+/* ===== styles/refinements.css: later refinements across screens: answer line focus, format notes, lesson jump link, live stats, trick picker, warm-up ranges ===== */
+/* the answer line stays a line when focused: no grey block */
+.ans:focus {
+  background: transparent;
+  border-bottom: 2px solid var(--ink);
+}
+.q.cur .ans:focus {
+  background: transparent;
+}
+/* a format note ("Arabic numeral", "decimal") sits small under a big answer line, not beside it */
+.stage .blank .formhint {
+  flex-basis: 100%;
+  font-size: 0.95rem;
+  margin-top: 6px;
+}
+.stage .blank .suffix {
+  font-size: 0.7em;
+}
+/* before a level is picked there is nowhere to go yet */
+body.nolevel .nav,
+body.nolevel .tabbar,
+body.nolevel .lvl {
+  display: none;
+}
+body.nolevel .aa {
+  margin-left: auto;
+}
+body.nolevel main {
+  padding-bottom: 48px;
+}
+/* lessons on narrow screens: a way to get to the five problems without scrolling past everything */
+.jump {
+  display: none;
+  margin-top: 14px;
+}
+@media (max-width: 920px) {
+  .jump {
+    display: inline-flex;
+  }
+}
+#tryit {
+  scroll-margin-top: 16px;
+}
+.kv {
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+}
+#tryit .blank {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#tryit .blank .formhint {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.85rem;
+  margin-top: 4px;
+}
+.stage .prob {
+  margin-bottom: 12px;
+}
+
+/* ---- live stats under the progress line ---- */
+.lstats {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+  margin: 2px 0 6px;
+  font-variant-numeric: tabular-nums;
+}
+.lstats b {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* ---- trick picker: name with a sample problem ---- */
+.picker label {
+  align-items: flex-start;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.picker label:last-child {
+  border-bottom: 0;
+}
+.picker input {
+  margin-top: 3px;
+  flex: none;
+}
+.pk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 14px;
+  flex: 1;
+  min-width: 0;
+}
+.pkn {
+  font-weight: 600;
+}
+.pke {
+  color: var(--ink-3);
+  font-size: 0.88rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.pke .katex {
+  font-size: 1em;
+}
+
+/* ---- arithmetic warm-up ranges ---- */
+.arith {
+  display: grid;
+  gap: 10px;
+}
+.arow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.arow .chip {
+  min-width: 132px;
+  text-align: left;
+}
+.arow .rng {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 0.88rem;
+}
+.arow .rng .op {
+  color: var(--ink);
+  font-weight: 700;
+  padding: 0 4px;
+}
+.field.rin {
+  width: 5.2em;
+  min-height: 36px;
+  padding: 5px 8px;
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  text-align: right;
+}
+.arow .chip[aria-pressed='false'] + .rng {
+  opacity: 0.55;
+}
+@media (max-width: 520px) {
+  .arow .chip {
+    min-width: 0;
+  }
+  .field.rin {
+    width: 4.4em;
+  }
+}
+.arow .chip[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.arow .chip::before {
+  content: '';
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 3px;
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+.arow .chip[aria-pressed='true']::before {
+  background: var(--ink);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--surface);
+}

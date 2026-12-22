@@ -2,6 +2,7 @@
 # a Hard test from a code, the lesson ramp, progress badges, and phone width.
 import asyncio, sys
 from playwright.async_api import async_playwright
+from browser import PAGE, SHOTS, launch
 ANS = "(p=>p.a.type==='num' ? (p.a.est ? String(Math.round(p.a.v.num())) : (p.a.form==='dec'||p.a.form==='money') && !p.a.v.isInt() ? p.a.v.toDecStr() : p.a.form==='frac' ? p.a.v.toFracStr() : p.a.v.toMixedStr()) : p.a.v)"
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 fails = []
@@ -9,10 +10,10 @@ def check(c, msg):
     if not c: fails.append(msg); print('FAIL', msg)
 async def m():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         pg = await b.new_page(viewport={'width': 1200, 'height': 1000})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/ns/dist/preview.html')
+        await pg.goto(PAGE)
         await pg.evaluate("()=>{localStorage.setItem('eighty-in-ten:v1', JSON.stringify({v:1,level:'ms',settings:{},levels:{ms:{tricks:{},tests:[],days:{},misses:[]},hs:{tricks:{},tests:[],days:{},misses:[]}}})); location.reload()}")
         await pg.wait_for_function("window.NS && NS._state")
         # practice setup: Auto is the default and has a blurb

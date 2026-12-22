@@ -4,16 +4,17 @@
 # missed problems; every piece of math carries a readable label for screen readers.
 import asyncio, sys
 from playwright.async_api import async_playwright
+from browser import PAGE, SHOTS, launch
 fails = []
 def check(c, msg):
     if not c: fails.append(msg); print('FAIL', msg)
 ANS = """p => p.a.est ? String(Math.round(Number(p.a.v.num()))) : p.a.type === 'text' ? p.a.v : p.a.form === 'money' ? NS.money(p.a.v).replace('−', '-') : p.a.form === 'dec' && !p.a.v.isInt() ? p.a.v.toDecStr().replace(/^(-?)0\\./, '$1.') : p.a.v.toMixedStr()"""
 async def m():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         pg = await b.new_page(viewport={'width': 1200, 'height': 900}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/ns/dist/preview.html')
+        await pg.goto(PAGE)
         await pg.evaluate("()=>{localStorage.setItem('eighty-in-ten:v1', JSON.stringify({v:1,level:'hs',settings:{},levels:{ms:{tricks:{},tests:[],days:{},misses:[]},hs:{tricks:{},tests:[],days:{},misses:[]}}})); location.reload()}")
         await pg.wait_for_function("window.NS && NS._state")
         codes = []
@@ -33,7 +34,7 @@ async def m():
             if name: await pg.fill('#tname', name)
             else: await pg.fill('#tname', '')
             codes.append(await pg.inner_text('#rcode'))
-            if k == 0: await (await pg.query_selector('.coachcard')).screenshot(path='/tmp/claude-0/-home-claude/95553048-2e74-515a-bf44-6ee128d0757f/scratchpad/team_card.png')
+            if k == 0: await (await pg.query_selector('.coachcard')).screenshot(path=f'{SHOTS}/team_card.png')
         saved = await pg.evaluate("NS.store.data.levels.hs.tests.map(t => [t.paper, t.last, t.score])")
         check(all(t[0] == 1 for t in saved) and [t[1] for t in saved] == [30, 40, 25], f'paper tests saved: {saved}')
         check(await pg.evaluate("NS.store.data.settings.tname === undefined"), 'an empty name is forgotten')
@@ -62,7 +63,7 @@ async def m():
         check(await pg.evaluate("document.querySelectorAll('.teammiss li').length") >= 1, 'most-missed problems listed')
         check('couldn’t be read' in await pg.inner_text('#teamout'), 'a bad code is reported')
         check('pasted more than once' in await pg.inner_text('#teamout'), 'a code pasted twice is counted once')
-        await pg.screenshot(path='/tmp/claude-0/-home-claude/95553048-2e74-515a-bf44-6ee128d0757f/scratchpad/team_page.png', full_page=True)
+        await pg.screenshot(path=f'{SHOTS}/team_page.png', full_page=True)
         # math has spoken labels
         lab = await pg.evaluate("[...document.querySelectorAll('.katex')].slice(0, 400).every(k => k.getAttribute('role') === 'img' && (k.getAttribute('aria-label') || '').trim().length > 0)")
         check(lab, 'every piece of math has a label')

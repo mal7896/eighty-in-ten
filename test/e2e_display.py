@@ -3,15 +3,16 @@
 # shows on a desktop when asked; high contrast meets 7:1 for body text.
 import asyncio, sys
 from playwright.async_api import async_playwright
+from browser import PAGE, SHOTS, launch
 fails = []
 def check(c, msg):
     if not c: fails.append(msg); print('FAIL', msg)
 async def m():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await launch(p)
         pg = await b.new_page(viewport={'width': 1200, 'height': 900})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto('file:///home/claude/ns/dist/preview.html')
+        await pg.goto(PAGE)
         await pg.evaluate("()=>{localStorage.setItem('eighty-in-ten:v1', JSON.stringify({v:1,level:'ms',settings:{},levels:{ms:{tricks:{},tests:[],days:{},misses:[]},hs:{tricks:{},tests:[],days:{},misses:[]}}})); location.reload()}")
         await pg.wait_for_function("window.NS && NS._state")
         # the Aa button opens the page

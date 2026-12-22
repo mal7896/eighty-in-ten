@@ -1,4 +1,4 @@
-// Independent checks for the generators in gens_uil.js and gens_uil2.js.
+// Independent checks for the generators in src/generators/hs-columns-1-2.js and hs-columns-3-4.js.
 // Each one recomputes the answer a different way from the generator: brute force,
 // its own tables, or numerically. V returns a value to compare; F returns true/false.
 module.exports = function (NS) {

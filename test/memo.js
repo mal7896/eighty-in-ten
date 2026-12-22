@@ -1,4 +1,4 @@
-// Checks every Memorize fact against brute-force math written separately from src/memo.js,
+// Checks every Memorize fact against brute-force math written separately from src/memorize.js,
 // renders every cell and prompt through KaTeX, and checks that each card's key is accepted.
 const load = require('./load');
 const katex = require('../vendor/node_modules/katex');

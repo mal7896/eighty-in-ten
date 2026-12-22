@@ -1,4 +1,4 @@
-/* ===== the trick library =====
+/* ===== tricks.js: the trick library =====
    Each lesson: s = when to reach for it, how = steps, why = the algebra, watch = the usual mistake.
    Math goes between $…$ and is typeset with KaTeX.
    NS.TRICKS holds the lessons by id, NS.UNITS groups them by topic, and NS.PATH gives the order students
